@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movies Wrapped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0e0f14; --surface-1:#16181f; --surface-2:#1e212a; --line:#2a2e3a;
+  --text-primary:#eef0f4; --text-secondary:#9aa0ad; --text-muted:#6b7180;
+  --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --series-4:#d28e05;
+  --series-5:#e24d8b; --series-7:#9887ef;
+  --kind:#338ced; --harsh:#e76624; --mid:#6b7180;
+  --accent:#ffb23f;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text-primary);font:15px/1.5 Inter,system-ui,sans-serif}
+a{color:var(--series-1)}
+button{font:inherit;cursor:pointer}
+.display{font-family:"Archivo Black",Inter,sans-serif;letter-spacing:-.01em}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 80px}
+.muted{color:var(--text-secondary)} .small{font-size:13px}
+.hidden{display:none!important}
+
+/* top bar */
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:22px}
+header.top h1{margin:0;font-size:26px}
+header.top h1 span{color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--surface-2);color:var(--text-primary);padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px}
+.btn:hover{border-color:#444a5a}
+.btn.primary{background:var(--accent);color:#1a1205;border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.5;cursor:default}
+.seg{display:inline-flex;background:var(--surface-1);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--text-secondary);padding:6px 14px;border-radius:999px;font-weight:600;font-size:14px}
+.seg button.on{background:var(--surface-2);color:var(--text-primary)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* import screen */
+.drop{border:2px dashed var(--line);border-radius:22px;padding:56px 24px;text-align:center;background:var(--surface-1);transition:.15s}
+.drop.over{border-color:var(--accent);background:#1d1a12}
+.drop h2{margin:.2em 0;font-size:34px}
+.drop .choices{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:22px}
+.steps div{background:var(--surface-1);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;font-size:14px}
+.steps b{display:block;margin-bottom:4px}
+
+/* cards & sections */
+section.block{margin-top:34px}
+section.block>h2{font-size:20px;margin:0 0 4px}
+section.block>p.sub{margin:0 0 14px;color:var(--text-secondary);font-size:14px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;min-width:0}
+.card h3{margin:0 0 10px;font-size:15px}
+.card h3 small{font-weight:500;color:var(--text-secondary)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface-1);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.tile .v{font-family:"Archivo Black",Inter,sans-serif;font-size:30px;line-height:1.1}
+.tile .l{color:var(--text-secondary);font-size:13px;margin-top:4px}
+.callout{background:linear-gradient(135deg,#2a1f0b,#1b1730);border:1px solid #3b3220;border-radius:var(--radius);padding:14px 18px;margin:0 0 16px}
+.empty{color:var(--text-secondary);font-size:14px;padding:6px 0}
+
+/* lists */
+ol.rank,ul.plain{list-style:none;margin:0;padding:0}
+ol.rank li,ul.plain li{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+ol.rank li:first-child,ul.plain li:first-child{border-top:0}
+.rk{width:22px;color:var(--text-muted);font-weight:700;text-align:right;flex:none}
+.grow{flex:1;min-width:0}
+.ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb{width:30px;height:45px;border-radius:4px;object-fit:cover;background:var(--surface-2);flex:none}
+.stars{color:var(--accent);white-space:nowrap;font-size:13px;letter-spacing:1px}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-secondary);margin:2px 4px 2px 0;white-space:nowrap}
+.delta{font-weight:700;font-size:13px;white-space:nowrap}
+.delta.up{color:var(--kind)} .delta.down{color:var(--harsh)}
+
+/* charts */
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart text{fill:var(--text-secondary);font:12px Inter,sans-serif}
+svg.chart .val{fill:var(--text-primary);font-weight:600}
+svg.chart .grid{stroke:var(--line);stroke-width:1}
+svg.chart .hit{fill:transparent}
+svg.chart .hit:hover+.bar,svg.chart g.h:hover .bar{filter:brightness(1.25)}
+#tip{position:fixed;pointer-events:none;z-index:50;background:#0a0b0f;border:1px solid #3a3f4d;border-radius:10px;padding:8px 10px;font-size:13px;max-width:280px;box-shadow:0 8px 24px #0008;opacity:0;transition:opacity .08s}
+#tip b{display:block;margin-bottom:2px}
+.cloud{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.cloud span{color:var(--text-primary);line-height:1.2}
+details.tbl summary{cursor:pointer;color:var(--text-secondary);font-size:13px;margin-top:8px}
+
+/* film table */
+.tablewrap{overflow:auto;max-height:640px;border:1px solid var(--line);border-radius:var(--radius)}
+table.films{border-collapse:collapse;width:100%;font-size:13px}
+table.films th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:9px 10px;cursor:pointer;white-space:nowrap;font-weight:600;color:var(--text-secondary);user-select:none}
+table.films td{padding:7px 10px;border-top:1px solid var(--line);vertical-align:middle}
+table.films tr:hover td{background:#191c24}
+table.films input{width:110px;background:var(--bg);border:1px solid var(--line);color:var(--text-primary);border-radius:6px;padding:3px 6px;font-size:12px}
+
+/* modal */
+.modal{position:fixed;inset:0;background:#000a;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal .box{background:var(--surface-1);border:1px solid var(--line);border-radius:18px;max-width:560px;width:100%;padding:22px 24px;max-height:90vh;overflow:auto}
+.modal h2{margin:0 0 6px}
+.field{margin:14px 0}
+.field label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.field input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text-primary);border-radius:10px;padding:9px 12px;font:inherit}
+.progress{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin:10px 0}
+.progress div{height:100%;background:var(--accent);width:0;transition:width .2s}
+
+/* ---------- STORY ---------- */
+#story{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center}
+#story .frame{position:relative;width:min(460px,100vw);height:min(820px,100vh);overflow:hidden;border-radius:18px;background:#111}
+@media (max-width:500px){#story .frame{border-radius:0}}
+#story .bars{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:4px;z-index:5}
+#story .bars i{flex:1;height:3px;border-radius:3px;background:#ffffff40;overflow:hidden}
+#story .bars i b{display:block;height:100%;width:0;background:#fff}
+#story .bars i.done b{width:100%}
+#story .bars i.cur b{animation:fill var(--dur,7s) linear forwards}
+#story.paused .bars i.cur b{animation-play-state:paused}
+@keyframes fill{to{width:100%}}
+#story .close{position:absolute;top:22px;right:14px;z-index:6;background:none;border:0;color:#fff;font-size:26px;line-height:1;opacity:.8}
+#story .tapL,#story .tapR{position:absolute;top:0;bottom:0;z-index:4}
+#story .tapL{left:0;width:30%} #story .tapR{right:0;width:70%}
+.slide{position:absolute;inset:0;padding:64px 28px 36px;display:flex;flex-direction:column;justify-content:center;color:#fff}
+.slide .kicker{font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:13px;opacity:.85}
+.slide h2{font-family:"Archivo Black",Inter,sans-serif;font-size:40px;line-height:1.05;margin:10px 0 12px}
+.slide .huge{font-family:"Archivo Black",Inter,sans-serif;font-size:118px;line-height:.9;margin:6px 0}
+.slide p{font-size:17px;line-height:1.45;margin:6px 0;opacity:.95}
+.slide .rows{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.slide .row{display:flex;gap:12px;align-items:center;background:#0000002e;border-radius:12px;padding:8px 10px}
+.slide .row img{width:38px;height:57px;border-radius:5px;object-fit:cover;flex:none}
+.slide .row .n{font-family:"Archivo Black";font-size:20px;width:26px;opacity:.8}
+.slide .row .t{flex:1;min-width:0;font-weight:700;font-size:16px;line-height:1.2}
+.slide .row .t small{display:block;font-weight:500;opacity:.8;font-size:13px}
+.slide .posters{display:flex;gap:10px;margin:12px 0}
+.slide .posters img{width:31%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 10px 30px #0006}
+.slide .mbars{display:flex;align-items:flex-end;gap:5px;height:160px;margin:16px 0 6px}
+.slide .mbars div{flex:1;background:#ffffff55;border-radius:4px 4px 0 0;position:relative;min-height:3px}
+.slide .mbars div.top{background:#fff}
+.slide .mlabels{display:flex;gap:5px;font-size:11px;opacity:.8}
+.slide .mlabels span{flex:1;text-align:center}
+.slide .summary{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:14px}
+.slide .summary div{font-size:13px;opacity:.85;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.slide .summary b{display:block;font-size:19px;text-transform:none;letter-spacing:0;font-family:"Archivo Black";opacity:1;line-height:1.15;margin-top:2px}
+.slide .anim{opacity:0;transform:translateY(18px);animation:up .6s cubic-bezier(.2,.8,.2,1) forwards}
+.slide .d1{animation-delay:.15s}.slide .d2{animation-delay:.45s}.slide .d3{animation-delay:.8s}.slide .d4{animation-delay:1.2s}.slide .d5{animation-delay:1.6s}
+@keyframes up{to{opacity:1;transform:none}}
+.slide .bgshape{position:absolute;border-radius:50%;filter:blur(2px);opacity:.35;z-index:-1}
+</style>
+</head>
+<body>
+<div id="tip"></div>
+
+<!-- IMPORT -->
+<div class="wrap" id="importView">
+  <header class="top"><h1 class="display">Movies <span>Wrapped</span></h1></header>
+  <div class="drop" id="drop">
+    <div class="muted small" style="text-transform:uppercase;letter-spacing:.12em;font-weight:700">Step 1</div>
+    <h2 class="display">Drop your Letterboxd export here</h2>
+    <p class="muted">The whole export folder, the .zip Letterboxd emails you, or the CSV files. Everything stays in your browser.</p>
+    <div class="choices">
+      <button class="btn primary" id="pickFolder">Choose export folder</button>
+      <button class="btn" id="pickFiles">Choose .zip or CSV files</button>
+    </div>
+    <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+    <input type="file" id="fileInput" accept=".zip,.csv,.json" multiple hidden>
+    <p class="small muted" id="importMsg" style="margin-top:16px"></p>
+  </div>
+  <div class="steps">
+    <div><b>1 · Export</b>letterboxd.com → Settings → Data → Export your data.</div>
+    <div><b>2 · Import</b>Drop the folder or zip above. Your diary, ratings and likes become stats right away.</div>
+    <div><b>3 · Enrich (optional)</b>Add a free TMDB key for genres, directors, actors, studios and crowd ratings; add an OMDb key for real IMDb scores.</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="wrap hidden" id="appView">
+  <header class="top">
+    <h1 class="display" id="title">Movies <span>Wrapped</span></h1>
+    <div class="toolbar">
+      <div class="seg" id="scopeSeg"></div>
+      <button class="btn primary" id="playBtn">▶ Play your Wrapped</button>
+      <button class="btn" id="enrichBtn">Enrich with TMDB / IMDb</button>
+      <button class="btn" id="moreBtn">⋯</button>
+    </div>
+  </header>
+  <div id="enrichNote"></div>
+  <div id="dash"></div>
+</div>
+
+<!-- SETTINGS / ENRICH MODAL -->
+<div class="modal hidden" id="enrichModal">
+  <div class="box">
+    <h2>Look up your movies</h2>
+    <p class="muted small">Your keys are saved only in this browser. Both are free.</p>
+    <div class="field">
+      <label>TMDB API key or Read Access Token <span class="muted">(required)</span></label>
+      <input id="tmdbKey" placeholder="32-character key or long eyJ… token" autocomplete="off">
+      <div class="small muted">Get one at <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a>. Gives genres, cast and crew, studios, runtime, release dates, keywords and the TMDB crowd score.</div>
+    </div>
+    <div class="field">
+      <label>OMDb API key <span class="muted">(optional, for IMDb ratings)</span></label>
+      <input id="omdbKey" placeholder="8-character key" autocomplete="off">
+      <div class="small muted">Get one at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com/apikey.aspx</a>. Adds IMDb rating, Metascore and Rotten Tomatoes. IMDb itself has no free public API; OMDb is the standard way to get its scores.</div>
+    </div>
+    <div class="progress hidden" id="prog"><div></div></div>
+    <div class="small muted" id="enrichStatus"></div>
+    <div class="toolbar" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn" id="enrichClose">Close</button>
+      <button class="btn" id="enrichRedo" title="Ignore cached lookups and fetch everything again">Refetch all</button>
+      <button class="btn primary" id="enrichGo">Look up movies</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="moreModal">
+  <div class="box">
+    <h2>Data</h2>
+    <p class="muted small">A snapshot holds your export plus every movie lookup. Save it as <code>wrapped-data.json</code> next to <code>index.html</code> and the page loads it automatically when served from a website (e.g. Render or GitHub Pages).</p>
+    <div class="toolbar" style="margin-top:14px">
+      <button class="btn primary" id="saveSnap">Download snapshot</button>
+      <button class="btn" id="loadNew">Import a newer export</button>
+      <button class="btn" id="clearAll">Clear saved data</button>
+      <button class="btn" id="moreClose" style="margin-left:auto">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- STORY -->
+<div id="story" class="hidden">
+  <div class="frame">
+    <div class="bars"></div>
+    <button class="close" aria-label="Close">×</button>
+    <div class="stage"></div>
+    <div class="tapL"></div><div class="tapR"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Storage helpers (browser storage can be unavailable — always guarded)
+   ===================================================================== */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('mw.'+k); return v==null? d : JSON.parse(v);}catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('mw.'+k, JSON.stringify(v)); }catch(e){ console.warn('storage full/unavailable', e); } },
+  del(k){ try{ localStorage.removeItem('mw.'+k); }catch(e){} }
+};
+
+const S = {
+  raw: null,            // {diary, ratings, watched, likes, reviews, profile, watchlist}: csv text
+  films: [],            // merged watch entries
+  enrich: store.get('enrich', {}),     // key -> movie info
+  overrides: store.get('overrides', {}), // key -> tmdb id
+  keys: store.get('keys', {tmdb:'', omdb:''}),
+  scope: null,
+};
+
+/* =====================================================================
+   CSV
+   ===================================================================== */
+function parseCSV(text){
+  text = text.replace(/^﻿/, '');
+  const rows=[]; let row=[], f='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){f+='"';i++;} else q=false; } else f+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){ row.push(f); f=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(f); rows.push(row); row=[]; f=''; }
+    else f+=c;
+  }
+  if(f!==''||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.length>1||r[0]!=='');
+}
+function csvObjects(text){
+  if(!text) return [];
+  const rows=parseCSV(text); if(!rows.length) return [];
+  const h=rows[0];
+  return rows.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])));
+}
+
+/* =====================================================================
+   Import (folder / zip / csv / snapshot)
+   ===================================================================== */
+const FILEMAP = [
+  [/(^|\/)likes\/films\.csv$/i,'likes'],
+  [/(^|\/)diary\.csv$/i,'diary'], [/(^|\/)ratings\.csv$/i,'ratings'], [/(^|\/)watched\.csv$/i,'watched'],
+  [/(^|\/)reviews\.csv$/i,'reviews'], [/(^|\/)profile\.csv$/i,'profile'], [/(^|\/)watchlist\.csv$/i,'watchlist'],
+];
+function classify(path){
+  path = path.replace(/\\/g,'/');
+  if(/(^|\/)(deleted|orphaned)\//i.test(path)) return null;
+  if(/(^|\/)films\.csv$/i.test(path) && !/\/likes\//i.test(path)) return 'likes'; // loose likes/films.csv
+  for(const [re,k] of FILEMAP) if(re.test(path)) return k;
+  return null;
+}
+async function importFiles(fileList){
+  const raw = {}; let snapshot=null;
+  for(const file of fileList){
+    const path = file._path || file.webkitRelativePath || file.name;
+    if(/\.zip$/i.test(path)){
+      if(!window.JSZip){ msg('Could not load the zip reader — unzip the export and drop the folder instead.'); continue; }
+      const zip = await JSZip.loadAsync(file);
+      for(const name of Object.keys(zip.files)){
+        const k=classify(name); if(k && !raw[k]) raw[k]=await zip.files[name].async('string');
+      }
+    } else if(/\.json$/i.test(path)){
+      try{ snapshot = JSON.parse(await file.text()); }catch(e){ msg('That JSON file could not be read.'); }
+    } else {
+      const k=classify(path); if(k) raw[k]=await file.text();
+    }
+  }
+  if(snapshot) return loadSnapshot(snapshot);
+  if(!raw.diary && !raw.watched && !raw.ratings){ msg('No diary.csv, watched.csv or ratings.csv found. Drop the Letterboxd export folder or zip.'); return; }
+  setRaw(raw);
+}
+function msg(t){ document.getElementById('importMsg').textContent=t; }
+function setRaw(raw){
+  S.raw = raw; store.set('raw', raw);
+  buildFilms(); S.scope=null; showApp();
+}
+function loadSnapshot(snap){
+  if(snap.enrich){ Object.assign(S.enrich, snap.enrich); store.set('enrich', S.enrich); }
+  if(snap.overrides){ Object.assign(S.overrides, snap.overrides); store.set('overrides', S.overrides); }
+  if(snap.export) setRaw(snap.export);
+}
+async function walkEntry(entry, path, out){
+  if(entry.isFile){ await new Promise(res=>entry.file(f=>{ f._path=path+entry.name; out.push(f); res(); }, res)); }
+  else if(entry.isDirectory){
+    const reader=entry.createReader();
+    let batch; do{ batch = await new Promise(res=>reader.readEntries(res, ()=>res([]))); for(const e of batch) await walkEntry(e, path+entry.name+'/', out); }while(batch.length);
+  }
+}
+
+/* =====================================================================
+   Build film list
+   ===================================================================== */
+const keyOf = (name, year) => `${name}|${year}`;
+function buildFilms(){
+  const r=S.raw;
+  const diary=csvObjects(r.diary), ratings=csvObjects(r.ratings), watched=csvObjects(r.watched),
+        likes=csvObjects(r.likes), reviews=csvObjects(r.reviews), profile=csvObjects(r.profile);
+  const likeSet=new Set(likes.map(x=>keyOf(x.Name,x.Year)));
+  const rateMap=new Map(ratings.map(x=>[keyOf(x.Name,x.Year), parseFloat(x.Rating)]));
+  const revMap=new Map(); reviews.forEach(x=>{ if(x.Review) revMap.set(keyOf(x.Name,x.Year)+'|'+x['Watched Date'], x.Review); });
+  const films=[]; const seen=new Set();
+  for(const d of diary){
+    const k=keyOf(d.Name,d.Year); seen.add(k);
+    const rating = d.Rating!=='' ? parseFloat(d.Rating) : (rateMap.has(k)? rateMap.get(k): null);
+    films.push({ key:k, name:d.Name, year:+d.Year, uri:d['Letterboxd URI'],
+      watched: d['Watched Date']||d.Date, logged:d.Date, rating: isNaN(rating)?null:rating,
+      liked: likeSet.has(k), rewatch: d.Rewatch==='Yes', tags: d.Tags? d.Tags.split(',').map(s=>s.trim()).filter(Boolean):[],
+      review: revMap.get(k+'|'+(d['Watched Date']||d.Date)) || null });
+  }
+  // films marked watched but never put in the diary: no watch date, use the date added
+  for(const w of watched){
+    const k=keyOf(w.Name,w.Year); if(seen.has(k)) continue; seen.add(k);
+    const rating=rateMap.has(k)? rateMap.get(k): null;
+    films.push({key:k,name:w.Name,year:+w.Year,uri:w['Letterboxd URI'],watched:w.Date,logged:w.Date,rating,liked:likeSet.has(k),rewatch:false,tags:[],review:null,noDiary:true});
+  }
+  films.forEach(f=>{ f.date=new Date(f.watched+'T12:00:00'); f.loggedDate=new Date(f.logged+'T12:00:00'); });
+  films.sort((a,b)=>a.date-b.date);
+  S.films=films;
+  S.user = profile[0]?.Username || '';
+}
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS_L=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const DAY=864e5;
+const stars = r => r==null ? '<span class="muted">—</span>' : '★'.repeat(Math.floor(r)) + (r%1? '½':'');
+const fmt1 = n => (Math.round(n*10)/10).toFixed(1);
+const fmtDate = d => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+const mean = a => a.length? a.reduce((s,x)=>s+x,0)/a.length : null;
+const plural = (n,w,p) => `${n} ${n===1?w:(p||w+'s')}`;
+const info = f => S.enrich[f.key] && !S.enrich[f.key].error ? S.enrich[f.key] : null;
+const poster = (f, size='w185') => { const i=info(f); return i&&i.poster ? `https://image.tmdb.org/t/p/${size}${i.poster}` : ''; };
+const crowd = f => { const i=info(f); if(!i) return null; if(i.imdbRating) return {v:i.imdbRating, src:'IMDb'}; if(i.tmdbRating && i.tmdbVotes>=20) return {v:i.tmdbRating, src:'TMDB'}; return null; };
+function countBy(items, keyFn){ const m=new Map(); for(const it of items){ for(const k of [].concat(keyFn(it)||[])){ if(!m.has(k)) m.set(k,[]); m.get(k).push(it);} } return m; }
+function weekKey(d){ const t=new Date(d); t.setHours(0,0,0,0); t.setDate(t.getDate()-((t.getDay()+6)%7)); return t.getTime(); }
+
+/* =====================================================================
+   Stats
+   ===================================================================== */
+function scopes(){
+  const years=[...new Set(S.films.map(f=>f.date.getFullYear()))].sort((a,b)=>b-a);
+  return [...years.map(y=>({id:String(y), label:String(y)})), {id:'all', label:'All time'}];
+}
+function compute(scope){
+  const all=S.films;
+  const films = scope==='all' ? all : all.filter(f=>f.date.getFullYear()===+scope);
+  const s={scope, films, n:films.length};
+  if(!films.length) return s;
+  const rated=films.filter(f=>f.rating!=null);
+  s.rated=rated; s.avg=mean(rated.map(f=>f.rating));
+  s.sd=Math.sqrt(mean(rated.map(f=>(f.rating-s.avg)**2))||0);
+  s.liked=films.filter(f=>f.liked);
+  s.hist=[0.5,1,1.5,2,2.5,3,3.5,4,4.5,5].map(r=>({r, films:rated.filter(f=>f.rating===r)}));
+  s.top=[...rated].sort((a,b)=>b.rating-a.rating || (b.liked-a.liked) || a.date-b.date);
+  s.bottom=[...rated].sort((a,b)=>a.rating-b.rating || a.date-b.date);
+  s.fives=rated.filter(f=>f.rating===5);
+  s.guilty=rated.filter(f=>f.liked && f.rating<=2.5).sort((a,b)=>a.rating-b.rating);
+  s.respect=rated.filter(f=>!f.liked && f.rating>=3.5).sort((a,b)=>b.rating-a.rating);
+
+  // months
+  let start, end;
+  if(scope==='all'){ start=new Date(films[0].date.getFullYear(), films[0].date.getMonth(),1); const l=films[films.length-1].date; end=new Date(l.getFullYear(), l.getMonth(),1); }
+  else { start=new Date(+scope,0,1); end=new Date(+scope,11,1); }
+  s.months=[];
+  for(let d=new Date(start); d<=end; d.setMonth(d.getMonth()+1)){
+    const fs=films.filter(f=>f.date.getFullYear()===d.getFullYear() && f.date.getMonth()===d.getMonth());
+    const rs=fs.filter(f=>f.rating!=null);
+    s.months.push({y:d.getFullYear(), m:d.getMonth(), films:fs, avg:mean(rs.map(f=>f.rating))});
+  }
+  s.topMonth=[...s.months].sort((a,b)=>b.films.length-a.films.length || (b.avg||0)-(a.avg||0))[0];
+  const ratedMonths=s.months.filter(m=>m.films.filter(f=>f.rating!=null).length>=3);
+  s.bestMonth=[...ratedMonths].sort((a,b)=>b.avg-a.avg)[0];
+  s.worstMonth=[...ratedMonths].sort((a,b)=>a.avg-b.avg)[0];
+
+  // weekdays
+  s.dow=DOW.map((d,i)=>({d, films:films.filter(f=>f.date.getDay()===i)}));
+  s.topDow=[...s.dow].sort((a,b)=>b.films.length-a.films.length)[0];
+  s.weekendShare = films.filter(f=>[0,5,6].includes(f.date.getDay())).length/films.length;
+
+  // same-day multi features
+  const byDay=countBy(films, f=>f.watched);
+  s.doubles=[...byDay.entries()].filter(([,v])=>v.length>1).map(([d,v])=>({date:v[0].date, films:v}));
+  s.biggestDay=[...s.doubles].sort((a,b)=>b.films.length-a.films.length || mean(b.films.map(f=>f.rating||0))-mean(a.films.map(f=>f.rating||0)))[0];
+
+  // streaks / gaps
+  const days=[...new Set(films.map(f=>f.watched))].map(d=>new Date(d+'T12:00:00')).sort((a,b)=>a-b);
+  let gap={days:0}; for(let i=1;i<days.length;i++){ const g=Math.round((days[i]-days[i-1])/DAY); if(g>gap.days) gap={days:g, from:days[i-1], to:days[i]}; }
+  s.gap=gap;
+  const weeks=[...new Set(films.map(f=>weekKey(f.date)))].sort((a,b)=>a-b);
+  let best=1,cur=1,bestEnd=weeks[0]; for(let i=1;i<weeks.length;i++){ if(Math.round((weeks[i]-weeks[i-1])/DAY)===7){cur++; if(cur>best){best=cur;bestEnd=weeks[i];}} else cur=1; }
+  s.weekStreak={weeks:best, end:new Date(bestEnd)};
+  const wk=countBy(films, f=>weekKey(f.date)); s.busiestWeek=[...wk.entries()].sort((a,b)=>b[1].length-a[1].length)[0];
+
+  // logging habits
+  const diaryFilms=films.filter(f=>!f.noDiary);
+  s.lag=mean(diaryFilms.map(f=>Math.max(0,(f.loggedDate-f.date)/DAY)));
+  s.sameDay=diaryFilms.filter(f=>Math.round((f.loggedDate-f.date)/DAY)<=1).length;
+  s.longestLag=[...diaryFilms].sort((a,b)=>(b.loggedDate-b.date)-(a.loggedDate-a.date))[0];
+  const byLog=countBy(diaryFilms, f=>f.logged); s.batch=[...byLog.entries()].sort((a,b)=>b[1].length-a[1].length)[0];
+
+  // release-year mix
+  s.oldies=films.filter(f=>f.year<=f.date.getFullYear()-2);
+  s.reviews=films.filter(f=>f.review);
+  s.tags=countBy(films, f=>f.tags);
+  s.rewatches=films.filter(f=>f.rewatch);
+
+  // ---------------- enriched ----------------
+  const E=films.filter(info); s.enriched=E;
+  if(E.length){
+    s.minutes=E.reduce((a,f)=>a+(info(f).runtime||0),0);
+    s.minutesEst = s.minutes * films.length / E.length;
+    const withRt=E.filter(f=>info(f).runtime);
+    s.longest=[...withRt].sort((a,b)=>info(b).runtime-info(a).runtime)[0];
+    s.shortest=[...withRt].sort((a,b)=>info(a).runtime-info(b).runtime)[0];
+    s.genres=aggregate(E, f=>info(f).genres);
+    s.directors=aggregate(E, f=>info(f).directors);
+    s.actors=aggregate(E, f=>info(f).cast.slice(0,10));
+    s.studios=aggregate(E, f=>info(f).companies);
+    s.writers=aggregate(E, f=>info(f).writers);
+    s.composers=aggregate(E, f=>info(f).composer? [info(f).composer]:[]);
+    s.countries=aggregate(E, f=>info(f).countries);
+    s.languages=aggregate(E, f=>info(f).language? [info(f).language]:[]);
+    s.keywords=aggregate(E, f=>info(f).keywords);
+    s.collections=aggregate(E, f=>info(f).collection? [info(f).collection]:[]);
+    // crowd comparison
+    s.vs=E.filter(f=>f.rating!=null && crowd(f)).map(f=>({f, you:f.rating*2, crowd:crowd(f).v, src:crowd(f).src, diff:f.rating*2-crowd(f).v}));
+    if(s.vs.length){
+      s.vsAvg=mean(s.vs.map(x=>x.diff));
+      s.kind=[...s.vs].sort((a,b)=>b.diff-a.diff);
+      s.harsh=[...s.vs].sort((a,b)=>a.diff-b.diff);
+      s.agree=[...s.vs].sort((a,b)=>Math.abs(a.diff)-Math.abs(b.diff));
+      s.corr=pearson(s.vs.map(x=>x.you), s.vs.map(x=>x.crowd));
+      s.crowdSrc=[...new Set(s.vs.map(x=>x.src))].join(' / ');
+    }
+    // release timing
+    s.fresh=E.map(f=>{ const rd=info(f).usRelease||info(f).releaseDate; if(!rd) return null; const days=Math.round((f.date-new Date(rd+'T12:00:00'))/DAY); return {f, days}; })
+             .filter(x=>x && x.days>=-30 && x.days<=365);
+    s.opening=s.fresh.filter(x=>x.days>=0 && x.days<=3);
+    s.within14=s.fresh.filter(x=>x.days<=14);
+    s.earliest=[...s.fresh].sort((a,b)=>a.days-b.days)[0];
+    // decades & money
+    s.decades=aggregate(E, f=>{ const y=+(info(f).releaseDate||'').slice(0,4)||f.year; return [Math.floor(y/10)*10+'s']; });
+    const money=E.filter(f=>info(f).budget>0 && info(f).revenue>0);
+    s.bigBudget=[...E].filter(f=>info(f).budget>0).sort((a,b)=>info(b).budget-info(a).budget)[0];
+    s.flops=money.filter(f=>info(f).revenue<info(f).budget);
+    // connections: film pairs sharing people
+    s.pairs=sharedPairs(E);
+    s.username=easterEgg(E);
+  }
+  return s;
+}
+function aggregate(films, keysFn){
+  const m=countBy(films, keysFn);
+  return [...m.entries()].map(([name, fs])=>{ const r=fs.filter(f=>f.rating!=null).map(f=>f.rating); return {name, films:fs, n:fs.length, avg:mean(r)}; })
+    .sort((a,b)=>b.n-a.n || (b.avg||0)-(a.avg||0) || a.name.localeCompare(b.name));
+}
+function pearson(x,y){ const mx=mean(x), my=mean(y); let n=0,a=0,b=0; for(let i=0;i<x.length;i++){ n+=(x[i]-mx)*(y[i]-my); a+=(x[i]-mx)**2; b+=(y[i]-my)**2; } return a&&b? n/Math.sqrt(a*b): null; }
+function sharedPairs(E){
+  const out=[];
+  for(let i=0;i<E.length;i++) for(let j=i+1;j<E.length;j++){
+    const a=info(E[i]), b=info(E[j]); if(a.tmdbId===b.tmdbId) continue;
+    const pa=new Set([...a.directors, ...a.cast.slice(0,10), ...a.writers]);
+    const shared=[...new Set([...b.directors, ...b.cast.slice(0,10), ...b.writers])].filter(p=>pa.has(p));
+    if(shared.length) out.push({a:E[i], b:E[j], shared});
+  }
+  return out.sort((x,y)=>y.shared.length-x.shared.length);
+}
+function easterEgg(E){
+  const u=(S.user||'').toLowerCase(); if(!u) return null;
+  const dirs=new Map(); E.forEach(f=>info(f).directors.forEach(d=>{ if(!dirs.has(d)) dirs.set(d,[]); dirs.get(d).push(f); }));
+  for(const [d,fs] of dirs){ const last=d.split(' ').pop().toLowerCase(); if(last.length>=5 && u.includes(last)) return {director:d, films:fs}; }
+  const KNOWN={tarantino:'Quentin Tarantino', nolan:'Christopher Nolan', scorsese:'Martin Scorsese', spielberg:'Steven Spielberg', kubrick:'Stanley Kubrick', villeneuve:'Denis Villeneuve', gerwig:'Greta Gerwig', fincher:'David Fincher', anderson:'Wes Anderson', lynch:'David Lynch', peele:'Jordan Peele', coppola:'Francis Ford Coppola'};
+  for(const k in KNOWN) if(u.includes(k)) return {director:KNOWN[k], films:[]};
+  return null;
+}
+
+/* =====================================================================
+   Charts (hand-built SVG, shared tooltip)
+   ===================================================================== */
+const tip=document.getElementById('tip');
+document.addEventListener('mousemove', e=>{
+  const t=e.target.closest('[data-tip]');
+  if(!t){ tip.style.opacity=0; return; }
+  tip.innerHTML=t.getAttribute('data-tip'); tip.style.opacity=1;
+  const w=tip.offsetWidth, h=tip.offsetHeight;
+  let x=e.clientX+14, y=e.clientY+14; if(x+w>innerWidth-8) x=e.clientX-w-14; if(y+h>innerHeight-8) y=e.clientY-h-14;
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+});
+const tipList = (fs, max=8) => fs.slice(0,max).map(f=>`${esc(f.name)}${f.rating!=null?' · '+stars(f.rating):''}`).join('<br>') + (fs.length>max? `<br><span class="muted">+${fs.length-max} more</span>`:'');
+
+function barChart(data, {height=200, color='var(--series-1)', highlight=null, labelEvery=1}={}){
+  // data: [{label, value, tip}]
+  const W=600, H=height, pl=28, pr=6, pt=18, pb=24;
+  const max=Math.max(1, ...data.map(d=>d.value));
+  const step=Math.max(1, Math.ceil(max/4)); const top=Math.ceil(max/step)*step;
+  const bw=(W-pl-pr)/data.length, gap=Math.min(10, bw*.28);
+  const y=v=>pt+(H-pt-pb)*(1-v/top);
+  let g='';
+  for(let v=0; v<=top; v+=step) g+=`<line class="grid" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  data.forEach((d,i)=>{
+    const x=pl+i*bw+gap/2, w=bw-gap, yy=y(d.value), h=Math.max(0,y(0)-yy);
+    const r=Math.min(4,w/2,h);
+    const isHi = highlight!=null ? highlight(d,i) : false;
+    const fill = isHi ? 'var(--accent)' : color;
+    const path = h>0 ? `M${x},${y(0)} V${yy+r} Q${x},${yy} ${x+r},${yy} H${x+w-r} Q${x+w},${yy} ${x+w},${yy+r} V${y(0)} Z` : '';
+    g+=`<g class="h" data-tip="${esc(d.tip||'')}"><rect class="hit" x="${pl+i*bw}" y="${pt}" width="${bw}" height="${H-pt-pb}"/>${path?`<path class="bar" d="${path}" fill="${fill}"/>`:''}`;
+    if(isHi && d.value) g+=`<text class="val" x="${x+w/2}" y="${yy-5}" text-anchor="middle">${d.value}</text>`;
+    g+='</g>';
+    if(i%labelEvery===0) g+=`<text x="${x+w/2}" y="${H-6}" text-anchor="middle">${esc(d.label)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+}
+
+function hbars(rows, {color='var(--series-1)', max=null, value=r=>r.n, valueLabel=r=>r.n, sub=null}={}){
+  // rows: [{name, n, avg, films}]
+  const M=max||Math.max(...rows.map(value),1);
+  return `<div>${rows.map(r=>`
+    <div data-tip="${esc('<b>'+esc(r.name)+'</b>'+tipList(r.films))}" style="display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:14px">
+      <div class="ttl">${esc(r.name)}</div>
+      <div style="background:var(--surface-2);border-radius:4px;height:12px"><div style="width:${Math.max(3,value(r)/M*100)}%;height:100%;background:${color};border-radius:4px"></div></div>
+      <div style="min-width:78px;text-align:right"><b>${valueLabel(r)}</b>${sub? ` <span class="muted small">${sub(r)}</span>`:''}</div>
+    </div>`).join('')}</div>`;
+}
+
+function scatterVs(vs){
+  const W=600,H=380,pl=40,pr=14,pt=14,pb=40;
+  const x=v=>pl+(W-pl-pr)*(v/10), y=v=>pt+(H-pt-pb)*(1-v/10);
+  let g='';
+  for(let v=0; v<=10; v+=2){ g+=`<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${pt}" y2="${H-pb}"/><line class="grid" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/>`;
+    g+=`<text x="${x(v)}" y="${H-pb+16}" text-anchor="middle">${v}</text><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${v/2}★</text>`; }
+  g+=`<line x1="${x(0)}" y1="${y(0)}" x2="${x(10)}" y2="${y(10)}" stroke="var(--text-muted)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+  g+=`<text x="${x(2)}" y="${y(9.2)}" style="fill:var(--kind)">you liked it more ↖</text><text x="${x(9.8)}" y="${y(.8)}" text-anchor="end" style="fill:var(--harsh)">↘ the crowd liked it more</text>`;
+  g+=`<text x="${(pl+W-pr)/2}" y="${H-4}" text-anchor="middle">Crowd score (out of 10)</text>`;
+  // jitter identical points slightly so they stay hoverable
+  const seen={};
+  for(const p of vs){
+    const k=p.you+'|'+p.crowd.toFixed(1); const j=(seen[k]=(seen[k]||0)+1)-1;
+    const cx=x(p.crowd)+ (j? (j%2?1:-1)*Math.ceil(j/2)*5 : 0), cy=y(p.you);
+    const col = Math.abs(p.diff)<1 ? 'var(--mid)' : p.diff>0 ? 'var(--kind)':'var(--harsh)';
+    const t=`<b>${esc(p.f.name)}</b>You: ${stars(p.f.rating)} (${p.you}/10)<br>${p.src}: ${p.crowd.toFixed(1)}<br>${p.diff>0?'+':''}${p.diff.toFixed(1)} vs crowd`;
+    g+=`<g data-tip="${esc(t)}"><circle cx="${cx}" cy="${cy}" r="12" class="hit"/><circle cx="${cx}" cy="${cy}" r="5.5" fill="${col}" stroke="var(--surface-1)" stroke-width="2"/></g>`;
+  }
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your rating versus crowd score">${g}</svg>`;
+}
+
+/* =====================================================================
+   Dashboard
+   ===================================================================== */
+function showApp(){
+  document.getElementById('importView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  const sc=scopes(); if(!S.scope || !sc.find(x=>x.id===S.scope)) S.scope=sc[0].id;
+  document.getElementById('title').innerHTML = S.user ? `${esc(S.user)}<span>'s</span> Wrapped` : 'Movies <span>Wrapped</span>';
+  document.getElementById('scopeSeg').innerHTML = sc.map(x=>`<button data-s="${x.id}" class="${x.id===S.scope?'on':''}">${x.label}</button>`).join('');
+  render();
+}
+document.getElementById('scopeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; S.scope=b.dataset.s; showApp(); });
+
+function filmRow(f, right='', i=null){
+  const p=poster(f,'w92');
+  return `<li>${i!=null?`<span class="rk">${i}</span>`:''}${p?`<img class="thumb" src="${p}" alt="" loading="lazy">`:''}
+    <div class="grow"><div class="ttl">${esc(f.name)} <span class="muted small">${f.year}</span></div><div class="small muted">${fmtDate(f.date)}${f.liked?' · ♥':''}</div></div>${right || `<span class="stars">${stars(f.rating)}</span>`}</li>`;
+}
+const scopeLabel = s => s==='all' ? 'all time' : s;
+
+function render(){
+  const s=compute(S.scope); S.stats=s;
+  const el=document.getElementById('dash');
+  const enrichedAny = Object.keys(S.enrich).length>0;
+  const missing = s.films.filter(f=>!info(f)).length;
+  document.getElementById('enrichNote').innerHTML = !enrichedAny ?
+    `<div class="callout"><b>Want genres, actors, directors, studios and IMDb comparisons?</b> <span class="muted">Click “Enrich with TMDB / IMDb” and paste a free TMDB key. Everything below already works from your export alone.</span></div>` :
+    (missing ? `<div class="callout small">${missing} of ${s.n} films in this view aren't matched yet. <a href="#" id="goEnrich">Look them up</a> or fix matches in the film table at the bottom.</div>`:'');
+  const ge=document.getElementById('goEnrich'); if(ge) ge.onclick=e=>{e.preventDefault(); openEnrich();};
+  if(!s.n){ el.innerHTML='<p class="empty">No films in this period.</p>'; return; }
+
+  const hours = s.minutes ? Math.round(s.minutesEst/60) : null;
+  let h='';
+  h+=`<div class="tiles">
+    <div class="tile"><div class="v">${s.n}</div><div class="l">films watched</div></div>
+    ${hours!=null?`<div class="tile"><div class="v">${hours}h</div><div class="l">in the dark${s.enriched.length<s.n?' (est.)':''}</div></div>`:''}
+    <div class="tile"><div class="v">${s.avg!=null?fmt1(s.avg):'–'}</div><div class="l">average rating (${s.rated.length} rated)</div></div>
+    <div class="tile"><div class="v">${Math.round(s.liked.length/s.n*100)}%</div><div class="l">got a ♥ (${s.liked.length})</div></div>
+    <div class="tile"><div class="v">${s.doubles.length}</div><div class="l">double features</div></div>
+    ${s.within14&&s.fresh.length?`<div class="tile"><div class="v">${Math.round(s.within14.length/s.fresh.length*100)}%</div><div class="l">new releases seen within 2 weeks</div></div>`:
+      `<div class="tile"><div class="v">${s.topMonth? MONTHS[s.topMonth.m]:'–'}</div><div class="l">busiest month (${s.topMonth.films.length})</div></div>`}
+  </div>`;
+
+  // WHEN
+  const mData=s.months.map(m=>({label: s.scope==='all'? MONTHS[m.m][0]+(m.m===0?"'"+String(m.y).slice(2):'') : MONTHS[m.m], value:m.films.length,
+     tip:`<b>${MONTHS_L[m.m]} ${m.y}</b>${plural(m.films.length,'film')}${m.avg!=null?' · avg '+fmt1(m.avg)+'★':''}<br>${tipList(m.films)}`}));
+  const maxM=Math.max(...mData.map(d=>d.value));
+  const dData=s.dow.map(d=>({label:d.d.slice(0,3), value:d.films.length, tip:`<b>${d.d}</b>${plural(d.films.length,'film')}${d.films.filter(f=>f.rating!=null).length?' · avg '+fmt1(mean(d.films.filter(f=>f.rating!=null).map(f=>f.rating)))+'★':''}`}));
+  const maxD=Math.max(...dData.map(d=>d.value));
+  h+=`<section class="block"><h2>When you watched</h2><p class="sub">${s.topMonth? `${MONTHS_L[s.topMonth.m]} was your busiest month with ${plural(s.topMonth.films.length,'film')}. `:''}${s.topDow.d}s were movie night: ${Math.round(s.weekendShare*100)}% of your watches landed Friday–Sunday.</p>
+   <div class="grid g2">
+    <div class="card"><h3>Films per month <small>· hover for titles</small></h3>${barChart(mData,{highlight:d=>d.value===maxM, labelEvery: mData.length>14?2:1})}</div>
+    <div class="card"><h3>Day of the week</h3>${barChart(dData,{highlight:d=>d.value===maxD, color:'var(--series-3)'})}</div>
+   </div>
+   <div class="grid g3" style="margin-top:14px">
+    <div class="card"><h3>Double features <small>· ${s.doubles.length} days with 2+ films</small></h3><ul class="plain">${s.doubles.slice(-6).reverse().map(d=>`<li><div class="grow"><div class="small muted">${fmtDate(d.date)} ${d.date.getFullYear()}</div>${d.films.map(f=>esc(f.name)).join(' + ')}</div></li>`).join('')||'<li class="empty">None yet</li>'}</ul></div>
+    <div class="card"><h3>Streaks & droughts</h3><ul class="plain">
+      <li><div class="grow">Longest weekly streak</div><b>${plural(s.weekStreak.weeks,'week')}</b></li>
+      <li><div class="grow">Busiest week <div class="small muted">week of ${fmtDate(new Date(+s.busiestWeek[0]))}</div></div><b>${plural(s.busiestWeek[1].length,'film')}</b></li>
+      <li><div class="grow">Longest drought <div class="small muted">${s.gap.from? fmtDate(s.gap.from)+' → '+fmtDate(s.gap.to):''}</div></div><b>${plural(s.gap.days,'day')}</b></li>
+      ${s.bestMonth?`<li><div class="grow">Best-rated month</div><b>${MONTHS[s.bestMonth.m]} · ${fmt1(s.bestMonth.avg)}★</b></li>`:''}
+      ${s.worstMonth&&s.worstMonth!==s.bestMonth?`<li><div class="grow">Roughest month</div><b>${MONTHS[s.worstMonth.m]} · ${fmt1(s.worstMonth.avg)}★</b></li>`:''}
+    </ul></div>
+    <div class="card"><h3>How you log</h3><ul class="plain">
+      <li><div class="grow">Avg days from watch to log</div><b>${fmt1(s.lag||0)}</b></li>
+      <li><div class="grow">Logged same/next day</div><b>${Math.round(s.sameDay/s.films.filter(f=>!f.noDiary).length*100)}%</b></li>
+      ${s.batch?`<li><div class="grow">Biggest catch-up session <div class="small muted">${fmtDate(new Date(s.batch[0]+'T12:00'))}</div></div><b>${plural(s.batch[1].length,'film')}</b></li>`:''}
+      ${s.longestLag?`<li><div class="grow">Slowest to log <div class="small muted ttl">${esc(s.longestLag.name)}</div></div><b>${Math.round((s.longestLag.loggedDate-s.longestLag.date)/DAY)} days</b></li>`:''}
+    </ul></div>
+   </div></section>`;
+
+  // RATINGS
+  const hData=s.hist.map(b=>({label:b.r%1?(Math.floor(b.r)||'')+'½':String(b.r), value:b.films.length, tip:`<b>${stars(b.r)} (${b.r})</b>${plural(b.films.length,'film')}<br>${tipList(b.films,10)}`}));
+  const maxH=Math.max(...hData.map(d=>d.value));
+  h+=`<section class="block"><h2>How you rated</h2><p class="sub">${personality(s).name}: ${personality(s).line}</p>
+   <div class="grid g2">
+    <div class="card"><h3>Rating spread <small>· 0.5 to 5 stars</small></h3>${barChart(hData,{highlight:d=>d.value===maxH, color:'var(--series-4)'})}</div>
+    <div class="card"><h3>Your top films</h3><ol class="rank">${s.top.slice(0,8).map((f,i)=>filmRow(f,'',i+1)).join('')}</ol></div>
+   </div>
+   <div class="grid g3" style="margin-top:14px">
+    <div class="card"><h3>The ones that hurt</h3><ol class="rank">${s.bottom.slice(0,5).map((f,i)=>filmRow(f,'',i+1)).join('')}</ol></div>
+    <div class="card"><h3>Guilty pleasures <small>· ♥ but ≤ 2½★</small></h3><ul class="plain">${s.guilty.map(f=>filmRow(f)).join('')||'<li class="empty">None. Very principled.</li>'}</ul></div>
+    <div class="card"><h3>Respect, not love <small>· 3½★+ but no ♥</small></h3><ul class="plain">${s.respect.map(f=>filmRow(f)).join('')||'<li class="empty">None. You ♥ everything you rate well.</li>'}</ul></div>
+   </div>
+   ${s.reviews.length?`<div class="card" style="margin-top:14px"><h3>In your own words</h3><ul class="plain">${s.reviews.map(f=>`<li><div class="grow"><b>${esc(f.name)}</b> <span class="stars">${stars(f.rating)}</span><div>“${esc(f.review)}”</div></div></li>`).join('')}</ul></div>`:''}
+  </section>`;
+
+  // ENRICHED SECTIONS
+  if(s.enriched.length){
+    const cov = s.enriched.length<s.n ? ` Based on ${s.enriched.length} of ${s.n} films matched.`:'';
+    h+=`<section class="block"><h2>What you watched</h2><p class="sub">${s.genres[0]?`${s.genres[0].name} led the way with ${plural(s.genres[0].n,'film')}.`:''}${cov} Genre counts overlap: most films have more than one.</p>
+     <div class="grid g2">
+      <div class="card"><h3>Genres <small>· count, avg rating</small></h3>${hbars(s.genres.slice(0,10),{sub:r=>r.avg!=null?fmt1(r.avg)+'★':''})}</div>
+      <div class="card"><h3>Best-rated genres <small>· 3+ films</small></h3>${hbars([...s.genres].filter(g=>g.n>=3&&g.avg!=null).sort((a,b)=>b.avg-a.avg).slice(0,10).map(g=>({...g})),{color:'var(--series-4)', value:r=>r.avg, valueLabel:r=>fmt1(r.avg)+'★', sub:r=>plural(r.n,'film'), max:5})}</div>
+     </div>
+     <div class="grid g3" style="margin-top:14px">
+      <div class="card"><h3>Runtime</h3><ul class="plain">
+        <li><div class="grow">Total</div><b>${Math.round(s.minutes/60)}h ${s.minutes%60}m</b></li>
+        <li><div class="grow">Average film</div><b>${Math.round(s.minutes/s.enriched.filter(f=>info(f).runtime).length)} min</b></li>
+        ${s.longest?`<li><div class="grow">Longest <div class="small muted ttl">${esc(s.longest.name)}</div></div><b>${info(s.longest).runtime} min</b></li>`:''}
+        ${s.shortest?`<li><div class="grow">Shortest <div class="small muted ttl">${esc(s.shortest.name)}</div></div><b>${info(s.shortest).runtime} min</b></li>`:''}
+      </ul></div>
+      <div class="card"><h3>Release timing</h3><ul class="plain">
+        <li><div class="grow">Released ${s.scope==='all'?'recently':'that year or the year before'}</div><b>${Math.round((s.n-s.oldies.length)/s.n*100)}%</b></li>
+        <li><div class="grow">Opening-weekend watches</div><b>${s.opening.length}</b></li>
+        <li><div class="grow">Within 2 weeks of release</div><b>${s.within14.length}</b></li>
+        ${s.earliest?`<li><div class="grow">Earliest catch <div class="small muted ttl">${esc(s.earliest.f.name)}</div></div><b>${s.earliest.days<0? Math.abs(s.earliest.days)+' days early':s.earliest.days===0?'release day':'day '+s.earliest.days}</b></li>`:''}
+      </ul></div>
+      <div class="card"><h3>Decades</h3>${hbars(s.decades,{color:'var(--series-7)'})}</div>
+     </div></section>`;
+
+    if(s.vs && s.vs.length){
+      h+=`<section class="block"><h2>You vs the crowd</h2><p class="sub">Your stars ×2, compared with the ${s.crowdSrc} score out of 10. On average you were ${Math.abs(s.vsAvg)<.3?'right in line with':(s.vsAvg>0?fmt1(s.vsAvg)+' points kinder than':fmt1(-s.vsAvg)+' points harsher than')} the crowd${s.corr!=null?` (correlation ${s.corr.toFixed(2)}: ${s.corr>.6?'you mostly agree':s.corr>.3?'some agreement':'you march to your own drum'})`:''}.</p>
+       <div class="grid g2">
+        <div class="card"><h3>Every film, you vs ${s.crowdSrc} <small>· gray = within a point of the crowd</small></h3>${scatterVs(s.vs)}</div>
+        <div class="grid" style="gap:14px">
+          <div class="card"><h3>Hottest takes <small>· you loved, crowd didn't</small></h3><ul class="plain">${s.kind.filter(x=>x.diff>=1).slice(0,4).map(x=>filmRow(x.f,`<span class="delta up">+${x.diff.toFixed(1)}</span>`)).join('')||'<li class="empty">None</li>'}</ul></div>
+          <div class="card"><h3>Coldest takes <small>· crowd loved, you didn't</small></h3><ul class="plain">${s.harsh.filter(x=>x.diff<=-1).slice(0,4).map(x=>filmRow(x.f,`<span class="delta down">${x.diff.toFixed(1)}</span>`)).join('')||'<li class="empty">None</li>'}</ul></div>
+        </div>
+       </div></section>`;
+    }
+
+    const rep=(arr,min=2)=>arr.filter(x=>x.n>=min);
+    const personCard=(title, arr, sub)=>`<div class="card"><h3>${title} ${sub?`<small>· ${sub}</small>`:''}</h3>${rep(arr).length? `<ul class="plain">${rep(arr).slice(0,8).map(p=>`<li data-tip="${esc('<b>'+esc(p.name)+'</b>'+tipList(p.films))}"><div class="grow"><div class="ttl"><b>${esc(p.name)}</b></div><div class="small muted ttl">${p.films.map(f=>esc(f.name)).join(', ')}</div></div><div style="text-align:right"><b>${p.n}</b>${p.avg!=null?`<div class="small muted">${fmt1(p.avg)}★</div>`:''}</div></li>`).join('')}</ul>`:'<p class="empty">No repeats in this period.</p>'}</div>`;
+    h+=`<section class="block"><h2>Connections</h2><p class="sub">People, studios and themes that kept showing up across your watches.</p>
+      <div class="grid g3">
+        ${personCard('Actors you kept seeing', s.actors, 'top-billed, 2+ films')}
+        ${personCard('Directors', s.directors, '2+ films')}
+        ${personCard('Studios', s.studios, 'production companies')}
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card"><h3>Linked films <small>· pairs that share cast or crew</small></h3>${s.pairs.length?`<ul class="plain">${s.pairs.slice(0,8).map(p=>`<li><div class="grow"><b>${esc(p.a.name)}</b> ↔ <b>${esc(p.b.name)}</b><div class="small muted">${p.shared.slice(0,4).map(esc).join(', ')}${p.shared.length>4?' +'+(p.shared.length-4):''}</div></div></li>`).join('')}</ul>`:'<p class="empty">No shared cast or crew yet.</p>'}</div>
+        <div class="card"><h3>Recurring themes <small>· TMDB keywords on 2+ films</small></h3>${rep(s.keywords).length?`<div class="cloud">${rep(s.keywords).slice(0,40).map(k=>`<span data-tip="${esc('<b>'+esc(k.name)+'</b>'+tipList(k.films))}" style="font-size:${Math.min(26,12+k.n*2.5)}px">${esc(k.name)}</span>`).join('')}</div>`:'<p class="empty">No shared keywords.</p>'}
+          ${rep(s.collections,1).length?`<h3 style="margin-top:16px">Franchises</h3>${rep(s.collections,1).slice(0,8).map(c=>`<span class="pill" data-tip="${esc(tipList(c.films))}">${esc(c.name)}</span>`).join('')}`:''}
+        </div>
+      </div>
+      <div class="grid g3" style="margin-top:14px">
+        ${personCard('Writers', s.writers, '2+ films')}
+        ${personCard('Composers', s.composers, '2+ films')}
+        <div class="card"><h3>Where they came from</h3>${hbars(s.countries.slice(0,6),{color:'var(--series-3)'})}</div>
+      </div></section>`;
+  }
+
+  // TABLE
+  h+=`<section class="block"><h2>Every film <span class="muted small" style="font-weight:500">· ${s.n} in ${scopeLabel(S.scope)}</span></h2><p class="sub">Click a header to sort. If a lookup matched the wrong movie, paste the right TMDB ID (the number in its themoviedb.org URL) and press Enter.</p>
+    <div class="tablewrap"><table class="films" id="filmTable"></table></div></section>`;
+  el.innerHTML=h;
+  renderTable(s.films);
+}
+
+function personality(s){
+  const a=s.avg||0, liked=s.liked.length/s.n;
+  if(a>=3.8) return {name:'The Hype Machine', line:`you averaged ${fmt1(a)}★. If it's on a screen, you're rooting for it.`};
+  if(a>=3.3) return {name:'The Fair Judge', line:`you averaged ${fmt1(a)}★ with ${s.fives.length? plural(s.fives.length,'perfect 5'):'no perfect 5s'}. Generous, but the stars are earned.${liked>.7?` You still ♥'d ${Math.round(liked*100)}% of everything.`:''}`};
+  if(a>=2.8) return {name:'The Tough Critic', line:`you averaged ${fmt1(a)}★. A 4 from you means something.`};
+  return {name:'The Hater', line:`you averaged ${fmt1(a)}★. Studios fear you.`};
+}
+
+let tableSort={k:'date', dir:1};
+function renderTable(films){
+  const cols=[
+    ['date','Watched', f=>fmtDate(f.date)+' '+String(f.date.getFullYear()).slice(2), f=>f.date],
+    ['name','Film', f=>`${poster(f,'w92')?`<img class="thumb" style="width:22px;height:33px;vertical-align:middle;margin-right:8px" src="${poster(f,'w92')}" loading="lazy">`:''}${esc(f.name)} <span class="muted">${f.year}</span>`, f=>f.name.toLowerCase()],
+    ['rating','You', f=>`<span class="stars">${stars(f.rating)}</span>${f.liked?' <span style="color:#e24d8b">♥</span>':''}`, f=>f.rating??-1],
+    ['crowd','Crowd', f=>crowd(f)?`${crowd(f).v.toFixed(1)} <span class="muted small">${crowd(f).src}</span>`:'<span class="muted">—</span>', f=>crowd(f)?.v??-1],
+    ['genre','Genres', f=>info(f)? info(f).genres.slice(0,3).map(g=>`<span class="pill">${esc(g)}</span>`).join(''):'', f=>info(f)?.genres[0]||'~'],
+    ['dir','Director', f=>info(f)? esc(info(f).directors.join(', ')):'', f=>info(f)?.directors[0]||'~'],
+    ['rt','Min', f=>info(f)?.runtime||'', f=>info(f)?.runtime||0],
+    ['match','TMDB match', f=>{ const e=S.enrich[f.key]; const id=S.overrides[f.key]||e?.tmdbId||''; const lab = e&&!e.error? `<a href="https://www.themoviedb.org/movie/${e.tmdbId}" target="_blank" rel="noopener" title="${esc(e.title)} (${(e.releaseDate||'').slice(0,4)})">✓</a>` : e?.error? '<span style="color:var(--harsh)">✗</span>':''; return `${lab} <input data-key="${esc(f.key)}" value="${id}" placeholder="TMDB id">`; }, f=>S.enrich[f.key]?.error?0:1],
+  ];
+  const c=cols.find(c=>c[0]===tableSort.k);
+  const rows=[...films].sort((a,b)=>{ const x=c[3](a), y=c[3](b); return (x<y?-1:x>y?1:0)*tableSort.dir; });
+  const t=document.getElementById('filmTable');
+  t.innerHTML=`<thead><tr>${cols.map(c=>`<th data-k="${c[0]}">${c[1]}${tableSort.k===c[0]?(tableSort.dir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(f=>`<tr>${cols.map(c=>`<td>${c[2](f)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  t.querySelector('thead').onclick=e=>{ const th=e.target.closest('th'); if(!th) return; const k=th.dataset.k; tableSort = {k, dir: tableSort.k===k? -tableSort.dir : (k==='rating'||k==='crowd'||k==='rt'?-1:1)}; renderTable(films); };
+  t.querySelectorAll('input[data-key]').forEach(inp=>inp.addEventListener('keydown', async e=>{
+    if(e.key!=='Enter') return;
+    const k=inp.dataset.key, id=inp.value.trim().match(/\d+/)?.[0]; if(!id) return;
+    if(!S.keys.tmdb){ openEnrich(); return; }
+    S.overrides[k]=id; store.set('overrides', S.overrides);
+    inp.disabled=true;
+    const f=S.films.find(x=>x.key===k);
+    try{ S.enrich[k]=await fetchDetails(id, f); }catch(err){ S.enrich[k]={error:String(err.message||err)}; }
+    store.set('enrich', S.enrich); render();
+  }));
+}
+
+/* =====================================================================
+   Enrichment: TMDB (+ OMDb for IMDb scores)
+   ===================================================================== */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function tmdb(path, params={}, tries=0){
+  const u=new URL('https://api.themoviedb.org/3'+path);
+  const key=(S.keys.tmdb||'').trim(); const headers={accept:'application/json'};
+  if(key.length>40) headers.Authorization='Bearer '+key; else u.searchParams.set('api_key', key);
+  for(const [k,v] of Object.entries(params)) if(v!=null && v!=='') u.searchParams.set(k,v);
+  const r=await fetch(u,{headers});
+  if(r.status===429 && tries<4){ await sleep(1200*(tries+1)); return tmdb(path,params,tries+1); }
+  if(r.status===401) throw new Error('TMDB rejected the key (401). Check that it was pasted correctly.');
+  if(!r.ok) throw new Error('TMDB error '+r.status);
+  return r.json();
+}
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim();
+async function searchFilm(f){
+  const pick=(results)=>{
+    const nt=norm(f.name);
+    return results.map(r=>{ const y=+(r.release_date||'').slice(0,4); let sc=0;
+      if(norm(r.title)===nt || norm(r.original_title||'')===nt) sc+=4; else if(norm(r.title).includes(nt)||nt.includes(norm(r.title))) sc+=1;
+      if(y===f.year) sc+=3; else if(Math.abs(y-f.year)===1) sc+=1.5;
+      sc+=Math.min(1.5, Math.log10((r.vote_count||0)+1)/2);
+      return {r, sc}; }).sort((a,b)=>b.sc-a.sc)[0]?.r;
+  };
+  let res=await tmdb('/search/movie',{query:f.name, year:f.year, include_adult:'false'});
+  let best=pick(res.results||[]);
+  if(!best || norm(best.title)!==norm(f.name)){
+    const res2=await tmdb('/search/movie',{query:f.name, include_adult:'false'});
+    best=pick([...(res.results||[]), ...(res2.results||[])]);
+  }
+  return best?.id;
+}
+async function fetchDetails(id, f){
+  const d=await tmdb(`/movie/${id}`,{append_to_response:'credits,keywords,release_dates'});
+  const crew=d.credits?.crew||[];
+  const us=(d.release_dates?.results||[]).find(x=>x.iso_3166_1==='US');
+  const usTheatrical=us?.release_dates?.filter(x=>x.type===3||x.type===2).map(x=>x.release_date.slice(0,10)).sort()[0];
+  const out={
+    tmdbId:d.id, title:d.title, imdbId:d.imdb_id, poster:d.poster_path, backdrop:d.backdrop_path,
+    genres:(d.genres||[]).map(g=>g.name), runtime:d.runtime||null, releaseDate:d.release_date||null, usRelease:usTheatrical||null,
+    tmdbRating:d.vote_average||null, tmdbVotes:d.vote_count||0, budget:d.budget||0, revenue:d.revenue||0,
+    companies:(d.production_companies||[]).map(c=>c.name).slice(0,5), countries:(d.production_countries||[]).map(c=>c.name),
+    language:d.original_language, collection:d.belongs_to_collection?.name||null, tagline:d.tagline||'',
+    directors:crew.filter(c=>c.job==='Director').map(c=>c.name),
+    writers:[...new Set(crew.filter(c=>['Screenplay','Writer','Story','Novel'].includes(c.job)).map(c=>c.name))].slice(0,5),
+    composer:crew.find(c=>c.job==='Original Music Composer'||c.job==='Music')?.name||null,
+    dop:crew.find(c=>c.job==='Director of Photography')?.name||null,
+    cast:(d.credits?.cast||[]).sort((a,b)=>a.order-b.order).slice(0,15).map(c=>c.name),
+    keywords:(d.keywords?.keywords||[]).map(k=>k.name).slice(0,20),
+  };
+  if(S.keys.omdb && out.imdbId){
+    try{
+      const r=await fetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(S.keys.omdb.trim())}&i=${out.imdbId}`);
+      const o=await r.json();
+      if(o.Response==='True'){
+        out.imdbRating = o.imdbRating && o.imdbRating!=='N/A' ? parseFloat(o.imdbRating) : null;
+        out.imdbVotes = o.imdbVotes && o.imdbVotes!=='N/A' ? parseInt(o.imdbVotes.replace(/,/g,'')) : null;
+        out.metascore = o.Metascore && o.Metascore!=='N/A' ? +o.Metascore : null;
+        out.rt = (o.Ratings||[]).find(x=>x.Source==='Rotten Tomatoes')?.Value || null;
+        out.rated = o.Rated!=='N/A'? o.Rated : null; out.awards = o.Awards!=='N/A'? o.Awards: null;
+      } else if(/limit/i.test(o.Error||'')) out.omdbError=o.Error;
+    }catch(e){ out.omdbError=String(e.message||e); }
+  }
+  out.fetched=Date.now();
+  return out;
+}
+let enriching=false;
+async function runEnrich(force=false){
+  if(enriching) return;
+  S.keys={tmdb:document.getElementById('tmdbKey').value.trim(), omdb:document.getElementById('omdbKey').value.trim()};
+  store.set('keys', S.keys);
+  const status=document.getElementById('enrichStatus'), prog=document.getElementById('prog');
+  if(!S.keys.tmdb){ status.textContent='Paste a TMDB key first.'; return; }
+  // de-dupe by key (rewatches share a lookup)
+  const uniq=[...new Map(S.films.map(f=>[f.key,f])).values()];
+  const todo=uniq.filter(f=>force || !S.enrich[f.key] || S.enrich[f.key].error || (S.keys.omdb && S.enrich[f.key].imdbRating===undefined));
+  if(!todo.length){ status.textContent='All films are already looked up. Use “Refetch all” to refresh.'; return; }
+  enriching=true; prog.classList.remove('hidden'); document.getElementById('enrichGo').disabled=true;
+  let done=0, fails=0, fatal=null;
+  const worker=async()=>{
+    while(todo.length && !fatal){
+      const f=todo.shift();
+      try{
+        const id=S.overrides[f.key] || await searchFilm(f);
+        S.enrich[f.key]= id ? await fetchDetails(id,f) : {error:'No match found'};
+        if(!id) fails++;
+      }catch(e){ if(/401/.test(e.message)) fatal=e.message; S.enrich[f.key]={error:String(e.message||e)}; fails++; }
+      done++; prog.firstElementChild.style.width=(done/(done+todo.length)*100)+'%';
+      status.textContent=`Looked up ${done} of ${done+todo.length}…${fails?` (${fails} not matched)`:''}`;
+      if(done%10===0) store.set('enrich', S.enrich);
+    }
+  };
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  store.set('enrich', S.enrich);
+  enriching=false; document.getElementById('enrichGo').disabled=false;
+  const omdbErr=Object.values(S.enrich).find(x=>x.omdbError)?.omdbError;
+  status.innerHTML = fatal ? esc(fatal) : `Done. ${done-fails} matched${fails?`, ${fails} need a manual match in the film table`:''}.${omdbErr?` OMDb said: “${esc(omdbErr)}”.`:''}`;
+  render();
+}
+function openEnrich(){
+  document.getElementById('tmdbKey').value=S.keys.tmdb||''; document.getElementById('omdbKey').value=S.keys.omdb||'';
+  document.getElementById('enrichModal').classList.remove('hidden');
+}
+
+/* =====================================================================
+   Story ("Play your Wrapped")
+   ===================================================================== */
+const BG=[
+  'linear-gradient(160deg,#ff8a3d,#d6246e 55%,#43125e)',
+  'linear-gradient(160deg,#1fb58f,#0b6f7a 55%,#0b1f3a)',
+  'linear-gradient(160deg,#5b5cff,#a43ce0 60%,#2a0b45)',
+  'linear-gradient(160deg,#ffcf3f,#ff7a1a 55%,#7a1d0b)',
+  'linear-gradient(160deg,#ff4f6d,#7b2cbf 65%,#15082e)',
+  'linear-gradient(160deg,#23a6f0,#2546c9 55%,#0c0f3a)',
+  'linear-gradient(160deg,#c3f14b,#16a34a 55%,#06301b)',
+  'linear-gradient(160deg,#111,#2a2a2a)',
+];
+function buildSlides(s){
+  const sl=[]; const yr = s.scope==='all' ? 'All time' : s.scope; const add=(html,dur=7)=>sl.push({html,dur});
+  const row=(f,i,right)=>`<div class="row anim d${Math.min(5,i+2)}">${poster(f)?`<img src="${poster(f)}">`:''}<div class="n">${i+1}</div><div class="t">${esc(f.name)}<small>${right||stars(f.rating)}</small></div></div>`;
+
+  add(`<div class="kicker anim d1">${esc(S.user||'Your')} · ${yr}</div><h2 class="anim d2" style="font-size:54px">Your year<br>in movies.</h2><p class="anim d3">Grab the popcorn. Let's see what you've been up to.</p>`,5);
+  add(`<div class="kicker anim d1">The count</div><div class="huge anim d2" data-count="${s.n}">${s.n}</div><h2 class="anim d3" style="font-size:30px">films watched</h2>`+
+      (s.minutes? `<p class="anim d4">That's about <b>${Math.round(s.minutesEst/60)} hours</b> in the dark, or ${fmt1(s.minutesEst/60/24)} full days.</p>` : `<p class="anim d4">That's roughly one every ${Math.round(((s.films[s.films.length-1].date-s.films[0].date)/DAY+1)/s.n)} days.</p>`));
+  // months
+  const mx=Math.max(...s.months.map(m=>m.films.length));
+  add(`<div class="kicker anim d1">Peak season</div><h2 class="anim d2">${MONTHS_L[s.topMonth.m]} was your month.</h2><p class="anim d3">${plural(s.topMonth.films.length,'film')}${s.topMonth.avg!=null?`, averaging ${fmt1(s.topMonth.avg)}★`:''}.</p>
+      <div class="mbars anim d4">${s.months.map(m=>`<div class="${m===s.topMonth?'top':''}" style="height:${m.films.length/mx*100}%"></div>`).join('')}</div>
+      <div class="mlabels anim d4">${s.months.map(m=>`<span>${MONTHS[m.m][0]}</span>`).join('')}</div>`);
+  add(`<div class="kicker anim d1">Movie night</div><h2 class="anim d2">${s.topDow.d}s.</h2><p class="anim d3">${plural(s.topDow.films.length,'film')} on a ${s.topDow.d}, and ${Math.round(s.weekendShare*100)}% of everything landed Friday to Sunday.</p>`+
+      (s.doubles.length? `<p class="anim d4">Plus <b>${plural(s.doubles.length,'double feature')}</b>. The best one: ${s.biggestDay.films.map(f=>'<b>'+esc(f.name)+'</b>').join(' + ')} on ${fmtDate(s.biggestDay.date)}.</p>`:''));
+  // genres
+  if(s.genres && s.genres.length){
+    add(`<div class="kicker anim d1">Your genre</div><h2 class="anim d2">${esc(s.genres[0].name)}</h2><p class="anim d3">${plural(s.genres[0].n,'film')} this ${s.scope==='all'?'stretch':'year'}. Then came:</p>
+     <div class="rows">${s.genres.slice(1,5).map((g,i)=>`<div class="row anim d${i+2}"><div class="n">${i+2}</div><div class="t">${esc(g.name)}<small>${plural(g.n,'film')}${g.avg!=null?' · '+fmt1(g.avg)+'★ avg':''}</small></div></div>`).join('')}</div>`);
+    const bestG=[...s.genres].filter(g=>g.n>=3&&g.avg!=null).sort((a,b)=>b.avg-a.avg)[0];
+    const worstG=[...s.genres].filter(g=>g.n>=3&&g.avg!=null).sort((a,b)=>a.avg-b.avg)[0];
+    if(bestG && worstG && bestG!==worstG) add(`<div class="kicker anim d1">Watched vs. loved</div><h2 class="anim d2">You rate ${esc(bestG.name)} highest.</h2><p class="anim d3">${fmt1(bestG.avg)}★ average across ${plural(bestG.n,'film')}.</p><p class="anim d4">${esc(worstG.name)}, though? ${fmt1(worstG.avg)}★. You keep watching it anyway (${worstG.n} times).</p>`);
+  }
+  // personality
+  const P=personality(s);
+  add(`<div class="kicker anim d1">Your rating personality</div><h2 class="anim d2">${P.name}</h2><div class="huge anim d3" style="font-size:96px">${fmt1(s.avg)}★</div><p class="anim d4">${P.line[0].toUpperCase()+P.line.slice(1)}</p>`);
+  // top 5
+  add(`<div class="kicker anim d1">The best of ${yr}</div><h2 class="anim d2">Your top 5</h2><div class="rows">${s.top.slice(0,5).map((f,i)=>row(f,i)).join('')}</div>`, 9);
+  if(s.fives.length){
+    const f=s.fives[s.fives.length-1];
+    add(`<div class="kicker anim d1">Perfect score${s.fives.length>1?'s':''}</div>${poster(f,'w500')?`<div class="posters anim d2" style="justify-content:center">${s.fives.slice(0,3).map(x=>poster(x,'w342')?`<img src="${poster(x,'w342')}">`:'').join('')}</div>`:''}<h2 class="anim d3">${s.fives.map(x=>esc(x.name)).join(' & ')}</h2><p class="anim d4">The only ${s.fives.length===1?'film':plural(s.fives.length,'film')} to get five stars from you.${s.fives.some(x=>x.tags.length)?` (${s.fives.filter(x=>x.tags.length).map(x=>esc(x.name)+': '+x.tags.map(esc).join(', ')).join('; ')}.)`:''}</p>`);
+  }
+  // bottom
+  add(`<div class="kicker anim d1">And then there were these</div><h2 class="anim d2">The ones that hurt</h2><div class="rows">${s.bottom.slice(0,3).map((f,i)=>row(f,i)).join('')}</div>${s.bottom[0].rating<=1?`<p class="anim d5">${esc(s.bottom[0].name)} got ${s.bottom[0].rating===0.5?'half a star':'one star'}. It knows what it did.</p>`:''}`);
+  if(s.guilty.length) add(`<div class="kicker anim d1">Guilty pleasures</div><h2 class="anim d2">Low stars. Still ♥.</h2><p class="anim d3">You admitted they weren't good. You liked them anyway.</p><div class="rows">${s.guilty.slice(0,4).map((f,i)=>row(f,i)).join('')}</div>`);
+  // crowd
+  if(s.vs && s.vs.length>=5){
+    const k=s.kind[0], hh=s.harsh[0];
+    add(`<div class="kicker anim d1">You vs the crowd</div><h2 class="anim d2">${Math.abs(s.vsAvg)<.3?'Right in step.':s.vsAvg>0?'Kinder than most.':'Tougher than most.'}</h2><p class="anim d3">Compared with ${s.crowdSrc} scores, you were ${Math.abs(s.vsAvg)<.3?'basically in agreement':(fmt1(Math.abs(s.vsAvg))+' points '+(s.vsAvg>0?'more generous':'harsher')+' on a 10-point scale')}.</p>
+      ${k&&k.diff>=1?`<div class="row anim d4">${poster(k.f)?`<img src="${poster(k.f)}">`:''}<div class="t">Hottest take: ${esc(k.f.name)}<small>You ${k.you}/10 · ${k.src} ${k.crowd.toFixed(1)}</small></div></div>`:''}
+      ${hh&&hh.diff<=-1?`<div class="row anim d5" style="margin-top:8px">${poster(hh.f)?`<img src="${poster(hh.f)}">`:''}<div class="t">Coldest take: ${esc(hh.f.name)}<small>You ${hh.you}/10 · ${hh.src} ${hh.crowd.toFixed(1)}</small></div></div>`:''}`, 9);
+  }
+  // people
+  if(s.actors){
+    const a=s.actors.find(x=>x.n>=2), d=s.directors.find(x=>x.n>=2);
+    if(a) add(`<div class="kicker anim d1">Your most-watched actor</div><h2 class="anim d2">${esc(a.name)}</h2><p class="anim d3">Showed up in ${plural(a.n,'of your films','of your films')}:</p><div class="rows">${a.films.slice(0,4).map((f,i)=>row(f,i)).join('')}</div>`
+       + (s.actors.filter(x=>x.n>=2).length>1? `<p class="anim d5">Runners-up: ${s.actors.filter(x=>x.n>=2&&x!==a).slice(0,3).map(x=>esc(x.name)+' ('+x.n+')').join(', ')}</p>`:''), 9);
+    if(d) add(`<div class="kicker anim d1">Director on repeat</div><h2 class="anim d2">${esc(d.name)}</h2><p class="anim d3">${plural(d.n,'film')}${d.avg!=null?`, ${fmt1(d.avg)}★ average`:''}.</p><div class="rows">${d.films.slice(0,3).map((f,i)=>row(f,i)).join('')}</div>`);
+    const st=s.studios.find(x=>x.n>=3);
+    if(st) add(`<div class="kicker anim d1">Studio loyalty</div><h2 class="anim d2">${esc(st.name)}</h2><p class="anim d3">Made ${plural(st.n,'film')} you watched${st.avg!=null?`, averaging ${fmt1(st.avg)}★`:''}.</p>${s.studios[1]&&s.studios[1].n>=2?`<p class="anim d4">Followed by ${s.studios.slice(1,4).filter(x=>x.n>=2).map(x=>esc(x.name)+' ('+x.n+')').join(', ')}.</p>`:''}`);
+    if(s.pairs.length){ const p=s.pairs[0]; add(`<div class="kicker anim d1">Connections</div><h2 class="anim d2" style="font-size:32px">${esc(p.a.name)} ↔ ${esc(p.b.name)}</h2><p class="anim d3">These two share ${p.shared.slice(0,3).map(x=>'<b>'+esc(x)+'</b>').join(', ')}${p.shared.length>3?' and more':''}.</p><p class="anim d4">In total, ${plural(s.pairs.length,'pair')} of your films share cast or crew.</p>`); }
+  }
+  if(s.within14 && s.fresh.length>=5){
+    add(`<div class="kicker anim d1">Release-date energy</div><div class="huge anim d2">${Math.round(s.within14.length/s.fresh.length*100)}%</div><h2 class="anim d3" style="font-size:28px">of new releases seen within two weeks</h2><p class="anim d4">${s.opening.length?`${plural(s.opening.length,'film')} on opening weekend. `:''}${s.earliest&&s.earliest.days<0?`You even caught ${esc(s.earliest.f.name)} ${Math.abs(s.earliest.days)} days early.`:''}</p>`);
+  }
+  if(s.username){ const u=s.username; add(`<div class="kicker anim d1">A quick audit</div><h2 class="anim d2">${esc(S.user)}</h2><div class="huge anim d3">${u.films.length}</div><p class="anim d4">${esc(u.director)} film${u.films.length===1?'':'s'} watched ${s.scope==='all'?'so far':'this year'}.</p><p class="anim d5">${u.films.length? 'Username checks out.':'We need to talk about the username.'}</p>`); }
+  if(s.reviews.length){ add(`<div class="kicker anim d1">In your own words</div><h2 class="anim d2" style="font-size:32px">The critic speaks</h2><div class="rows">${s.reviews.slice(0,3).map((f,i)=>`<div class="row anim d${i+3}"><div class="t">“${esc(f.review)}”<small>on ${esc(f.name)} · ${stars(f.rating)}</small></div></div>`).join('')}</div>`); }
+  // habits
+  if(s.batch && s.batch[1].length>=5) add(`<div class="kicker anim d1">Logging habits</div><h2 class="anim d2">The Catch-Up Logger</h2><p class="anim d3">On ${fmtDate(new Date(s.batch[0]+'T12:00'))} you logged <b>${plural(s.batch[1].length,'film')}</b> in one sitting.</p><p class="anim d4">On average, a film waited ${Math.round(s.lag)} days between the credits and your diary.</p>`);
+  // summary
+  const topG=s.genres&&s.genres[0]?s.genres[0].name:null, topA=s.actors&&s.actors.find(x=>x.n>=2), topD=s.directors&&s.directors.find(x=>x.n>=2);
+  add(`<div class="kicker anim d1">${esc(S.user||'Your')} · ${yr} Wrapped</div>
+    ${s.top[0]&&poster(s.top[0],'w342')?`<div class="posters anim d2">${s.top.slice(0,3).map(f=>poster(f,'w342')?`<img src="${poster(f,'w342')}">`:'').join('')}</div>`:''}
+    <div class="summary anim d3">
+      <div>Films<b>${s.n}</b></div>
+      <div>${s.minutes?'Hours':'Avg rating'}<b>${s.minutes?Math.round(s.minutesEst/60):fmt1(s.avg)+'★'}</b></div>
+      <div>Top film<b>${esc(s.top[0].name)}</b></div>
+      <div>Top month<b>${MONTHS_L[s.topMonth.m]}</b></div>
+      ${topG?`<div>Top genre<b>${esc(topG)}</b></div>`:`<div>Movie night<b>${s.topDow.d}</b></div>`}
+      ${topA?`<div>Top actor<b>${esc(topA.name)}</b></div>`:topD?`<div>Top director<b>${esc(topD.name)}</b></div>`:`<div>Personality<b>${P.name}</b></div>`}
+    </div>`, 12);
+  return sl.map((x,i)=>({...x, bg: i===sl.length-1? 'linear-gradient(160deg,#1a1a1f,#0b0b0e)' : BG[i%(BG.length-1)]}));
+}
+const story={i:0, slides:[], timer:null};
+function openStory(){
+  story.slides=buildSlides(S.stats); story.i=0;
+  const el=document.getElementById('story'); el.classList.remove('hidden');
+  el.querySelector('.bars').innerHTML=story.slides.map(()=>'<i><b></b></i>').join('');
+  showSlide();
+}
+function showSlide(){
+  const el=document.getElementById('story'), sl=story.slides[story.i];
+  el.querySelector('.stage').innerHTML=`<div class="slide" style="background:${sl.bg}">${sl.html}</div>`;
+  el.querySelectorAll('.bars i').forEach((b,i)=>{ b.className= i<story.i?'done': i===story.i?'cur':''; b.style.setProperty('--dur', sl.dur+'s'); });
+  // restart CSS animation on current bar
+  const cur=el.querySelector('.bars i.cur b'); if(cur){ cur.style.animation='none'; cur.offsetWidth; cur.style.animation=''; }
+  countUp(el.querySelector('[data-count]'));
+  clearTimeout(story.timer); story.timer=setTimeout(nextSlide, sl.dur*1000);
+}
+function countUp(n){ if(!n) return; const to=+n.dataset.count, t0=performance.now(); const tick=t=>{ const p=Math.min(1,(t-t0)/1100); n.textContent=Math.round(to*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+function nextSlide(){ if(story.i<story.slides.length-1){ story.i++; showSlide(); } else { clearTimeout(story.timer); document.querySelector('#story .bars i.cur')?.classList.replace('cur','done'); } }
+function prevSlide(){ if(story.i>0){ story.i--; showSlide(); } else showSlide(); }
+function closeStory(){ clearTimeout(story.timer); document.getElementById('story').classList.add('hidden'); }
+document.querySelector('#story .tapR').onclick=nextSlide;
+document.querySelector('#story .tapL').onclick=prevSlide;
+document.querySelector('#story .close').onclick=closeStory;
+document.addEventListener('keydown', e=>{
+  if(document.getElementById('story').classList.contains('hidden')) return;
+  if(e.key==='ArrowRight'||e.key===' ') { e.preventDefault(); nextSlide(); } else if(e.key==='ArrowLeft') prevSlide(); else if(e.key==='Escape') closeStory();
+});
+
+/* =====================================================================
+   Wiring
+   ===================================================================== */
+const drop=document.getElementById('drop');
+document.getElementById('pickFolder').onclick=()=>document.getElementById('folderInput').click();
+document.getElementById('pickFiles').onclick=()=>document.getElementById('fileInput').click();
+document.getElementById('folderInput').onchange=e=>importFiles([...e.target.files]);
+document.getElementById('fileInput').onchange=e=>importFiles([...e.target.files]);
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault(); drop.classList.add('over');}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault(); drop.classList.remove('over');}));
+drop.addEventListener('drop', async e=>{
+  const items=[...(e.dataTransfer.items||[])]; const files=[];
+  if(items.length && items[0].webkitGetAsEntry){ for(const it of items){ const en=it.webkitGetAsEntry(); if(en) await walkEntry(en,'',files); } }
+  else files.push(...e.dataTransfer.files);
+  importFiles(files);
+});
+document.getElementById('playBtn').onclick=openStory;
+document.getElementById('enrichBtn').onclick=openEnrich;
+document.getElementById('enrichClose').onclick=()=>document.getElementById('enrichModal').classList.add('hidden');
+document.getElementById('enrichGo').onclick=()=>runEnrich(false);
+document.getElementById('enrichRedo').onclick=()=>runEnrich(true);
+document.getElementById('moreBtn').onclick=()=>document.getElementById('moreModal').classList.remove('hidden');
+document.getElementById('moreClose').onclick=()=>document.getElementById('moreModal').classList.add('hidden');
+document.getElementById('saveSnap').onclick=()=>{
+  const blob=new Blob([JSON.stringify({version:1, saved:new Date().toISOString(), export:S.raw, enrich:S.enrich, overrides:S.overrides})],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='wrapped-data.json'; a.click();
+};
+document.getElementById('loadNew').onclick=()=>{ document.getElementById('moreModal').classList.add('hidden'); document.getElementById('appView').classList.add('hidden'); document.getElementById('importView').classList.remove('hidden'); };
+document.getElementById('clearAll').onclick=()=>{ ['raw','enrich','overrides','keys'].forEach(store.del); location.reload(); };
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m && !enriching) m.classList.add('hidden'); }));
+
+(async function boot(){
+  // 1) a snapshot deployed next to the page (only works when served over http)
+  if(location.protocol.startsWith('http')){
+    try{ const r=await fetch('wrapped-data.json',{cache:'no-cache'}); if(r.ok){ const snap=await r.json(); const saved=store.get('raw',null);
+      if(!saved){ loadSnapshot(snap); return; }
+      // keep any newer lookups from this browser, but fill gaps from the snapshot
+      for(const k in snap.enrich||{}) if(!S.enrich[k]||S.enrich[k].error) S.enrich[k]=snap.enrich[k];
+    } }catch(e){}
+  }
+  // 2) data saved in this browser
+  const raw=store.get('raw',null); if(raw){ S.raw=raw; buildFilms(); showApp(); }
+})();
+</script>
+</body>
+</html>
