@@ -149,6 +149,39 @@ table.films input{width:110px;background:var(--bg);border:1px solid var(--line);
 .slide .anim{opacity:0;transform:translateY(18px);animation:up .6s cubic-bezier(.2,.8,.2,1) forwards}
 .slide .d1{animation-delay:.15s}.slide .d2{animation-delay:.45s}.slide .d3{animation-delay:.8s}.slide .d4{animation-delay:1.2s}.slide .d5{animation-delay:1.6s}
 @keyframes up{to{opacity:1;transform:none}}
+.btn.on{background:#1d2a1f;border-color:#2f6b3a;color:#bff0c8}
+.thb{background:none;border:1px solid var(--line);border-radius:6px;color:var(--text-primary);padding:1px 7px;font-size:12px}
+.thb.yes{border-color:#2f6b3a;color:#7ee29a} .thb.no{color:var(--text-muted)} .thb.set{box-shadow:inset 0 -2px 0 var(--accent)}
+/* tier list */
+.tiertools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tier{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface-1)}
+.trow{display:flex;border-top:1px solid var(--bg);min-height:106px}
+.trow:first-child{border-top:0}
+.tlabel{width:110px;flex:none;display:flex;align-items:center;justify-content:center;color:#15161a;font-family:"Archivo Black",Inter,sans-serif;font-size:24px;position:relative;padding:8px;text-align:center;line-height:1.1}
+.tlabel span[contenteditable]{outline:none;min-width:24px;word-break:break-word;border-radius:4px;padding:0 3px}
+.tlabel span[contenteditable]:focus{background:#ffffff70}
+.tlabel span[contenteditable]:empty:before{content:'·'}
+.tzone{flex:1;display:flex;flex-wrap:wrap;gap:6px;padding:8px;align-content:flex-start;min-height:106px;min-width:0}
+.tctl{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 4px;background:var(--surface-2);flex:none}
+.tctl button{background:none;border:0;color:var(--text-secondary);font-size:13px;padding:3px 6px;border-radius:5px}
+.tctl button:hover{background:var(--surface-1);color:var(--text-primary)}
+.tcard{width:60px;height:90px;border-radius:6px;overflow:hidden;background:var(--surface-2);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;flex:none;border:1px solid #ffffff18}
+.tcard img{width:100%;height:100%;object-fit:cover;pointer-events:none;display:block}
+.tcard .tt{position:absolute;inset:0;padding:5px;font-size:10px;line-height:1.2;font-weight:600;display:flex;align-items:center;justify-content:center;text-align:center;background:linear-gradient(160deg,#2a2f3d,#171a22);overflow:hidden}
+.tcard.ph{background:#ffb23f22;border:2px dashed var(--accent);cursor:default}
+.tcard.ghost{position:fixed;z-index:70;pointer-events:none;box-shadow:0 14px 34px #000c;transform:rotate(-4deg) scale(1.1);margin:0}
+.tcard.dragging{display:none}
+.tpool{margin-top:14px}
+.tpool h3{font-size:14px;margin:0 0 6px;color:var(--text-secondary);font-weight:600}
+.tpool .tzone{background:var(--surface-1);border:1px dashed var(--line);border-radius:var(--radius);min-height:110px}
+.swatch{position:absolute;bottom:5px;right:5px;width:18px;height:18px;border-radius:50%;border:2px solid #0005;cursor:pointer;overflow:hidden;box-shadow:0 0 0 1px #fff6}
+.swatch input{opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.slide .trows{display:flex;flex-direction:column;gap:5px;margin-top:12px}
+.slide .trows .r{display:flex;gap:6px;align-items:center;background:#0000002e;border-radius:8px;padding:4px}
+.slide .trows .lb{width:38px;height:44px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:#15161a;font-family:"Archivo Black";font-size:15px;flex:none;overflow:hidden;text-align:center;line-height:1}
+.slide .trows .r img,.slide .trows .r i{width:29px;height:44px;border-radius:3px;object-fit:cover;flex:none}
+.slide .trows .r i{background:#ffffff33;font-style:normal;font-size:8px;line-height:1.1;padding:2px;overflow:hidden}
+.slide .trows .more{font-size:12px;opacity:.8;padding-left:2px}
 .slide .bgshape{position:absolute;border-radius:50%;filter:blur(2px);opacity:.35;z-index:-1}
 </style>
 </head>
@@ -183,6 +216,7 @@ table.films input{width:110px;background:var(--bg);border:1px solid var(--line);
     <h1 class="display" id="title">Movies <span>Wrapped</span></h1>
     <div class="toolbar">
       <div class="seg" id="scopeSeg"></div>
+      <button class="btn" id="theaterBtn" title="Only count films seen in theaters: theatrically released between Nov 1 of the previous year and when you watched it">🎬 Theaters only</button>
       <button class="btn primary" id="playBtn">▶ Play your Wrapped</button>
       <button class="btn" id="enrichBtn">Enrich with TMDB / IMDb</button>
       <button class="btn" id="moreBtn">⋯</button>
@@ -257,6 +291,8 @@ const S = {
   enrich: store.get('enrich', {}),     // key -> movie info
   overrides: store.get('overrides', {}), // key -> tmdb id
   keys: store.get('keys', {tmdb:'', omdb:''}),
+  theater: store.get('theater', {}),   // key -> true/false manual override
+  theaterOnly: store.get('theaterOnly', false),
   scope: null,
 };
 
@@ -327,6 +363,8 @@ function setRaw(raw){
 function loadSnapshot(snap){
   if(snap.enrich){ Object.assign(S.enrich, snap.enrich); store.set('enrich', S.enrich); }
   if(snap.overrides){ Object.assign(S.overrides, snap.overrides); store.set('overrides', S.overrides); }
+  if(snap.theater){ Object.assign(S.theater, snap.theater); store.set('theater', S.theater); }
+  if(snap.tiers) for(const sc in snap.tiers) if(!store.get('tiers.'+sc,null)) store.set('tiers.'+sc, snap.tiers[sc]);
   if(snap.export) setRaw(snap.export);
 }
 async function walkEntry(entry, path, out){
@@ -385,6 +423,30 @@ const plural = (n,w,p) => `${n} ${n===1?w:(p||w+'s')}`;
 const info = f => S.enrich[f.key] && !S.enrich[f.key].error ? S.enrich[f.key] : null;
 const poster = (f, size='w185') => { const i=info(f); return i&&i.poster ? `https://image.tmdb.org/t/p/${size}${i.poster}` : ''; };
 const crowd = f => { const i=info(f); if(!i) return null; if(i.imdbRating) return {v:i.imdbRating, src:'IMDb'}; if(i.tmdbRating && i.tmdbVotes>=20) return {v:i.tmdbRating, src:'TMDB'}; return null; };
+/* ---- Theatrical window: released in theaters between Nov 1 of the previous year and (shortly after) the watch date ---- */
+const THEATER_TAG=/dolby|imax|theat|cinema|4dx|screenx|amc|regal|cinemark|alamo|70mm|35mm|big screen/i;
+function releaseWindow(f){ const y=f.date.getFullYear(); return [new Date(y-1,10,1), new Date(f.date.getTime()+45*DAY)]; }
+function theatricalIn(dates, f){ const [a,b]=releaseWindow(f); return (dates||[]).find(d=>{ const t=new Date(d+'T12:00:00'); return t>=a && t<=b; })||null; }
+function parseTheatrical(results){
+  const th=x=>(x.release_dates||[]).filter(d=>d.type===3||d.type===2).map(d=>d.release_date.slice(0,10));
+  const us=(results||[]).find(x=>x.iso_3166_1==='US');
+  return {us:[...new Set(us?th(us):[])].sort(), any:[...new Set((results||[]).flatMap(th))].sort()};
+}
+function inWindowDate(th, f){ return th ? (th.us.length ? theatricalIn(th.us,f) : theatricalIn(th.any,f)) : null; }
+function theaterInfo(f){
+  const o=S.theater[f.key];
+  const i=info(f), th=i&&i.theatrical, d=inWindowDate(th,f);
+  if(o===true||o===false) return {status:o, date:d, set:true, why:o?'Marked as a theater watch by you':'Marked as not a theater watch by you'};
+  const tag=f.tags.find(t=>THEATER_TAG.test(t)); if(tag) return {status:true, date:d, why:`Tagged “${tag}”`};
+  if(!i) return {status:null, why:'Not looked up yet'};
+  if(th){
+    if(d) return {status:true, date:d, why:`In theaters ${d}`};
+    const first=(th.us[0]||th.any[0]);
+    return {status:false, why: first? `Theatrical release ${first} is outside ${f.date.getFullYear()-1}-11-01 → ${f.date.getFullYear()}` : 'No theatrical release listed on TMDB'};
+  }
+  const rd=i.usRelease||i.releaseDate; if(rd && theatricalIn([rd],f)) return {status:true, date:rd, why:`Released ${rd}`};
+  return {status:false, why:`Released ${rd||'?'} (refresh lookups for exact theatrical dates)`};
+}
 function countBy(items, keyFn){ const m=new Map(); for(const it of items){ for(const k of [].concat(keyFn(it)||[])){ if(!m.has(k)) m.set(k,[]); m.get(k).push(it);} } return m; }
 function weekKey(d){ const t=new Date(d); t.setHours(0,0,0,0); t.setDate(t.getDate()-((t.getDay()+6)%7)); return t.getTime(); }
 
@@ -396,9 +458,12 @@ function scopes(){
   return [...years.map(y=>({id:String(y), label:String(y)})), {id:'all', label:'All time'}];
 }
 function compute(scope){
-  const all=S.films;
+  const all = S.theaterOnly ? S.films.filter(f=>theaterInfo(f).status===true) : S.films;
   const films = scope==='all' ? all : all.filter(f=>f.date.getFullYear()===+scope);
+  const allScope = scope==='all' ? S.films : S.films.filter(f=>f.date.getFullYear()===+scope);
   const s={scope, films, n:films.length};
+  s.theaterFilms=allScope.filter(f=>theaterInfo(f).status===true); s.allN=allScope.length;
+  s.theaterUnknown=allScope.filter(f=>theaterInfo(f).status===null).length;
   if(!films.length) return s;
   const rated=films.filter(f=>f.rating!=null);
   s.rated=rated; s.avg=mean(rated.map(f=>f.rating));
@@ -487,7 +552,7 @@ function compute(scope){
       s.crowdSrc=[...new Set(s.vs.map(x=>x.src))].join(' / ');
     }
     // release timing
-    s.fresh=E.map(f=>{ const rd=info(f).usRelease||info(f).releaseDate; if(!rd) return null; const days=Math.round((f.date-new Date(rd+'T12:00:00'))/DAY); return {f, days}; })
+    s.fresh=E.map(f=>{ const rd=theaterInfo(f).date||info(f).usRelease||info(f).releaseDate; if(!rd) return null; const days=Math.round((f.date-new Date(rd+'T12:00:00'))/DAY); return {f, days}; })
              .filter(x=>x && x.days>=-30 && x.days<=365);
     s.opening=s.fresh.filter(x=>x.days>=0 && x.days<=3);
     s.within14=s.fresh.filter(x=>x.days<=14);
@@ -625,7 +690,11 @@ function render(){
   document.getElementById('enrichNote').innerHTML = !enrichedAny ?
     `<div class="callout"><b>Want genres, actors, directors, studios and IMDb comparisons?</b> <span class="muted">Click “Enrich with TMDB / IMDb” and paste a free TMDB key. Everything below already works from your export alone.</span></div>` :
     (missing ? `<div class="callout small">${missing} of ${s.n} films in this view aren't matched yet. <a href="#" id="goEnrich">Look them up</a> or fix matches in the film table at the bottom.</div>`:'');
-  const ge=document.getElementById('goEnrich'); if(ge) ge.onclick=e=>{e.preventDefault(); openEnrich();};
+  const stale = Object.values(S.enrich).filter(x=>!x.error && (x.matchV||0)<2).length;
+  if(stale) document.getElementById('enrichNote').innerHTML += `<div class="callout small">Movie matching now uses theatrical release dates (released Nov 1 of last year or later, and watched that year). <a href="#" id="goEnrich2">Refresh your lookups</a> to re-match ${plural(stale,'film')} and fix mix-ups like Obsession.</div>`;
+  if(S.theaterOnly) document.getElementById('enrichNote').innerHTML += `<div class="callout small">🎬 Showing only films seen in theaters: ${s.theaterFilms.length} of ${s.allN} in ${scopeLabel(S.scope)}.${s.theaterUnknown?` ${s.theaterUnknown} not looked up yet are hidden.`:''} Fix any film with the 🎬 button in the table.</div>`;
+  const tb=document.getElementById('theaterBtn'); tb.classList.toggle('on', S.theaterOnly); tb.textContent = S.theaterOnly ? '🎬 Theaters only: on' : '🎬 Theaters only';
+  ['goEnrich','goEnrich2'].forEach(id=>{ const ge=document.getElementById(id); if(ge) ge.onclick=e=>{e.preventDefault(); openEnrich();}; });
   if(!s.n){ el.innerHTML='<p class="empty">No films in this period.</p>'; return; }
 
   const hours = s.minutes ? Math.round(s.minutesEst/60) : null;
@@ -635,6 +704,7 @@ function render(){
     ${hours!=null?`<div class="tile"><div class="v">${hours}h</div><div class="l">in the dark${s.enriched.length<s.n?' (est.)':''}</div></div>`:''}
     <div class="tile"><div class="v">${s.avg!=null?fmt1(s.avg):'–'}</div><div class="l">average rating (${s.rated.length} rated)</div></div>
     <div class="tile"><div class="v">${Math.round(s.liked.length/s.n*100)}%</div><div class="l">got a ♥ (${s.liked.length})</div></div>
+    ${(s.theaterFilms.length||s.enriched.length)&&!S.theaterOnly?`<div class="tile"><div class="v">${s.theaterFilms.length}</div><div class="l">seen in theaters 🎬</div></div>`:''}
     <div class="tile"><div class="v">${s.doubles.length}</div><div class="l">double features</div></div>
     ${s.within14&&s.fresh.length?`<div class="tile"><div class="v">${Math.round(s.within14.length/s.fresh.length*100)}%</div><div class="l">new releases seen within 2 weeks</div></div>`:
       `<div class="tile"><div class="v">${s.topMonth? MONTHS[s.topMonth.m]:'–'}</div><div class="l">busiest month (${s.topMonth.films.length})</div></div>`}
@@ -701,6 +771,7 @@ function render(){
       </ul></div>
       <div class="card"><h3>Release timing</h3><ul class="plain">
         <li><div class="grow">Released ${s.scope==='all'?'recently':'that year or the year before'}</div><b>${Math.round((s.n-s.oldies.length)/s.n*100)}%</b></li>
+        <li><div class="grow">Seen in theaters 🎬</div><b>${s.theaterFilms.length} of ${s.allN}</b></li>
         <li><div class="grow">Opening-weekend watches</div><b>${s.opening.length}</b></li>
         <li><div class="grow">Within 2 weeks of release</div><b>${s.within14.length}</b></li>
         ${s.earliest?`<li><div class="grow">Earliest catch <div class="small muted ttl">${esc(s.earliest.f.name)}</div></div><b>${s.earliest.days<0? Math.abs(s.earliest.days)+' days early':s.earliest.days===0?'release day':'day '+s.earliest.days}</b></li>`:''}
@@ -743,8 +814,17 @@ function render(){
   // TABLE
   h+=`<section class="block"><h2>Every film <span class="muted small" style="font-weight:500">· ${s.n} in ${scopeLabel(S.scope)}</span></h2><p class="sub">Click a header to sort. If a lookup matched the wrong movie, paste the right TMDB ID (the number in its themoviedb.org URL) and press Enter.</p>
     <div class="tablewrap"><table class="films" id="filmTable"></table></div></section>`;
+  h+=`<section class="block" id="tierSec"><h2>Your ${S.scope==='all'?'all-time':S.scope} tier list</h2><p class="sub">Drag posters into tiers. Click a tier name to rename it, the dot to recolor it, and use ▲ ▼ ✕ to reorder or remove tiers. Saved automatically.</p>
+    <div class="tiertools">
+      <button class="btn" data-tact="auto" title="Puts every unranked film in a tier based on its star rating">Auto-place by my ratings</button>
+      <button class="btn" data-tact="add">+ Add tier</button>
+      <button class="btn" data-tact="png">Download image</button>
+      <button class="btn" data-tact="reset">Reset</button>
+    </div>
+    <div id="tierBoard"></div></section>`;
   el.innerHTML=h;
   renderTable(s.films);
+  renderTiers();
 }
 
 function personality(s){
@@ -765,13 +845,21 @@ function renderTable(films){
     ['genre','Genres', f=>info(f)? info(f).genres.slice(0,3).map(g=>`<span class="pill">${esc(g)}</span>`).join(''):'', f=>info(f)?.genres[0]||'~'],
     ['dir','Director', f=>info(f)? esc(info(f).directors.join(', ')):'', f=>info(f)?.directors[0]||'~'],
     ['rt','Min', f=>info(f)?.runtime||'', f=>info(f)?.runtime||0],
-    ['match','TMDB match', f=>{ const e=S.enrich[f.key]; const id=S.overrides[f.key]||e?.tmdbId||''; const lab = e&&!e.error? `<a href="https://www.themoviedb.org/movie/${e.tmdbId}" target="_blank" rel="noopener" title="${esc(e.title)} (${(e.releaseDate||'').slice(0,4)})">✓</a>` : e?.error? '<span style="color:var(--harsh)">✗</span>':''; return `${lab} <input data-key="${esc(f.key)}" value="${id}" placeholder="TMDB id">`; }, f=>S.enrich[f.key]?.error?0:1],
+    ['th','🎬', f=>{ const t=theaterInfo(f); return `<button class="thb ${t.status?'yes':t.status===false?'no':''} ${t.set?'set':''}" data-th="${esc(f.key)}" data-tip="${esc('<b>'+(t.status?'Seen in theaters':t.status===false?'Not a theater watch':'Unknown')+'</b>'+esc(t.why)+'<br><span class=muted>Click to change</span>')}">${t.status?'✓':t.status===false?'✗':'?'}</button>`; }, f=>{const t=theaterInfo(f).status; return t===true?2:t===false?0:1;}],
+    ['match','TMDB match', f=>{ const e=S.enrich[f.key]; const id=S.overrides[f.key]||e?.tmdbId||''; const lab = e&&!e.error? `<a href="https://www.themoviedb.org/movie/${e.tmdbId}" target="_blank" rel="noopener" title="${esc(e.title)} (${(e.releaseDate||'').slice(0,4)}) · matched by ${e.matchedBy==='theatrical'?'theatrical release window':e.matchedBy==='manual'?'your TMDB id':'title and year'}">✓</a>` : e?.error? '<span style="color:var(--harsh)">✗</span>':''; return `${lab} <input data-key="${esc(f.key)}" value="${id}" placeholder="TMDB id">`; }, f=>S.enrich[f.key]?.error?0:1],
   ];
   const c=cols.find(c=>c[0]===tableSort.k);
   const rows=[...films].sort((a,b)=>{ const x=c[3](a), y=c[3](b); return (x<y?-1:x>y?1:0)*tableSort.dir; });
   const t=document.getElementById('filmTable');
   t.innerHTML=`<thead><tr>${cols.map(c=>`<th data-k="${c[0]}">${c[1]}${tableSort.k===c[0]?(tableSort.dir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(f=>`<tr>${cols.map(c=>`<td>${c[2](f)}</td>`).join('')}</tr>`).join('')}</tbody>`;
   t.querySelector('thead').onclick=e=>{ const th=e.target.closest('th'); if(!th) return; const k=th.dataset.k; tableSort = {k, dir: tableSort.k===k? -tableSort.dir : (k==='rating'||k==='crowd'||k==='rt'?-1:1)}; renderTable(films); };
+  t.querySelectorAll('button[data-th]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.th, f=S.films.find(x=>x.key===k); const cur=S.theater[k];
+    // first click flips the automatic answer; clicking again goes back to automatic
+    if(cur===undefined){ const auto=theaterInfo(f).status; S.theater[k]= auto!==true; }
+    else delete S.theater[k];
+    store.set('theater', S.theater); render();
+  });
   t.querySelectorAll('input[data-key]').forEach(inp=>inp.addEventListener('keydown', async e=>{
     if(e.key!=='Enter') return;
     const k=inp.dataset.key, id=inp.value.trim().match(/\d+/)?.[0]; if(!id) return;
@@ -779,7 +867,7 @@ function renderTable(films){
     S.overrides[k]=id; store.set('overrides', S.overrides);
     inp.disabled=true;
     const f=S.films.find(x=>x.key===k);
-    try{ S.enrich[k]=await fetchDetails(id, f); }catch(err){ S.enrich[k]={error:String(err.message||err)}; }
+    try{ S.enrich[k]={...await fetchDetails(id, f), matchedBy:'manual'}; }catch(err){ S.enrich[k]={error:String(err.message||err)}; }
     store.set('enrich', S.enrich); render();
   }));
 }
@@ -800,30 +888,44 @@ async function tmdb(path, params={}, tries=0){
   return r.json();
 }
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim();
+function scoreCandidates(results, f){
+  const nt=norm(f.name);
+  return results.map(r=>{ const y=+(r.release_date||'').slice(0,4); let sc=0;
+    if(norm(r.title)===nt || norm(r.original_title||'')===nt) sc+=4; else if(norm(r.title).includes(nt)||nt.includes(norm(r.title))) sc+=1;
+    if(y===f.year) sc+=3; else if(Math.abs(y-f.year)===1) sc+=1.5;
+    sc+=Math.min(1.5, Math.log10((r.vote_count||0)+1)/2);
+    return {r, sc}; }).sort((a,b)=>b.sc-a.sc);
+}
+// Finds the TMDB movie. Rule 1: a title match that was in theaters between Nov 1 of the previous year
+// and the watch date wins (most-voted first). Rule 2 (older films, streaming): best title + year match.
 async function searchFilm(f){
-  const pick=(results)=>{
-    const nt=norm(f.name);
-    return results.map(r=>{ const y=+(r.release_date||'').slice(0,4); let sc=0;
-      if(norm(r.title)===nt || norm(r.original_title||'')===nt) sc+=4; else if(norm(r.title).includes(nt)||nt.includes(norm(r.title))) sc+=1;
-      if(y===f.year) sc+=3; else if(Math.abs(y-f.year)===1) sc+=1.5;
-      sc+=Math.min(1.5, Math.log10((r.vote_count||0)+1)/2);
-      return {r, sc}; }).sort((a,b)=>b.sc-a.sc)[0]?.r;
-  };
-  let res=await tmdb('/search/movie',{query:f.name, year:f.year, include_adult:'false'});
-  let best=pick(res.results||[]);
-  if(!best || norm(best.title)!==norm(f.name)){
-    const res2=await tmdb('/search/movie',{query:f.name, include_adult:'false'});
-    best=pick([...(res.results||[]), ...(res2.results||[])]);
+  const wy=f.date.getFullYear(), seen=new Map();
+  for(const year of [...new Set([wy, wy-1, f.year, null])]){
+    const r=await tmdb('/search/movie',{query:f.name, year, include_adult:'false'});
+    (r.results||[]).forEach(x=>{ if(!seen.has(x.id)) seen.set(x.id,x); });
   }
-  return best?.id;
+  const cands=[...seen.values()]; if(!cands.length) return null;
+  const nt=norm(f.name);
+  const exact=cands.filter(r=>norm(r.title)===nt || norm(r.original_title||'')===nt);
+  const [ws,we]=releaseWindow(f); const earliestOK=new Date(ws.getFullYear()-2,0,1);
+  const pool=(exact.length? exact : scoreCandidates(cands,f).slice(0,3).map(x=>x.r))
+    .filter(r=>{ if(!r.release_date) return true; const t=new Date(r.release_date+'T12:00:00'); return t>=earliestOK && t<=we; }) // festival premieres can come a year or two before
+    .sort((a,b)=>(b.vote_count||0)-(a.vote_count||0)).slice(0,6);
+  for(const r of pool){
+    const rd=await tmdb(`/movie/${r.id}/release_dates`);
+    if(inWindowDate(parseTheatrical(rd.results), f)) return {id:r.id, via:'theatrical'};
+  }
+  const best=scoreCandidates(cands,f)[0]?.r;
+  return best? {id:best.id, via:'title'} : null;
 }
 async function fetchDetails(id, f){
   const d=await tmdb(`/movie/${id}`,{append_to_response:'credits,keywords,release_dates'});
   const crew=d.credits?.crew||[];
   const us=(d.release_dates?.results||[]).find(x=>x.iso_3166_1==='US');
-  const usTheatrical=us?.release_dates?.filter(x=>x.type===3||x.type===2).map(x=>x.release_date.slice(0,10)).sort()[0];
+  const theatrical=parseTheatrical(d.release_dates?.results);
+  const usTheatrical=theatrical.us[0];
   const out={
-    tmdbId:d.id, title:d.title, imdbId:d.imdb_id, poster:d.poster_path, backdrop:d.backdrop_path,
+    matchV:2, theatrical, tmdbId:d.id, title:d.title, imdbId:d.imdb_id, poster:d.poster_path, backdrop:d.backdrop_path,
     genres:(d.genres||[]).map(g=>g.name), runtime:d.runtime||null, releaseDate:d.release_date||null, usRelease:usTheatrical||null,
     tmdbRating:d.vote_average||null, tmdbVotes:d.vote_count||0, budget:d.budget||0, revenue:d.revenue||0,
     companies:(d.production_companies||[]).map(c=>c.name).slice(0,5), countries:(d.production_countries||[]).map(c=>c.name),
@@ -860,7 +962,7 @@ async function runEnrich(force=false){
   if(!S.keys.tmdb){ status.textContent='Paste a TMDB key first.'; return; }
   // de-dupe by key (rewatches share a lookup)
   const uniq=[...new Map(S.films.map(f=>[f.key,f])).values()];
-  const todo=uniq.filter(f=>force || !S.enrich[f.key] || S.enrich[f.key].error || (S.keys.omdb && S.enrich[f.key].imdbRating===undefined));
+  const todo=uniq.filter(f=>force || !S.enrich[f.key] || S.enrich[f.key].error || (S.enrich[f.key].matchV||0)<2 || (S.keys.omdb && S.enrich[f.key].imdbRating===undefined));
   if(!todo.length){ status.textContent='All films are already looked up. Use “Refetch all” to refresh.'; return; }
   enriching=true; prog.classList.remove('hidden'); document.getElementById('enrichGo').disabled=true;
   let done=0, fails=0, fatal=null;
@@ -868,9 +970,9 @@ async function runEnrich(force=false){
     while(todo.length && !fatal){
       const f=todo.shift();
       try{
-        const id=S.overrides[f.key] || await searchFilm(f);
-        S.enrich[f.key]= id ? await fetchDetails(id,f) : {error:'No match found'};
-        if(!id) fails++;
+        const m=S.overrides[f.key] ? {id:S.overrides[f.key], via:'manual'} : await searchFilm(f);
+        S.enrich[f.key]= m ? {...await fetchDetails(m.id,f), matchedBy:m.via} : {error:'No match found'};
+        if(!m) fails++;
       }catch(e){ if(/401/.test(e.message)) fatal=e.message; S.enrich[f.key]={error:String(e.message||e)}; fails++; }
       done++; prog.firstElementChild.style.width=(done/(done+todo.length)*100)+'%';
       status.textContent=`Looked up ${done} of ${done+todo.length}…${fails?` (${fails} not matched)`:''}`;
@@ -886,7 +988,146 @@ async function runEnrich(force=false){
 }
 function openEnrich(){
   document.getElementById('tmdbKey').value=S.keys.tmdb||''; document.getElementById('omdbKey').value=S.keys.omdb||'';
+  const stale=Object.values(S.enrich).filter(x=>!x.error && (x.matchV||0)<2).length;
+  document.getElementById('enrichStatus').textContent = stale ? `${plural(stale,'film')} will be re-matched using theatrical release dates. Click “Look up movies”.` : '';
   document.getElementById('enrichModal').classList.remove('hidden');
+}
+
+
+/* =====================================================================
+   Tier list
+   ===================================================================== */
+const TIER_DEFAULT=[['S','#ff6b6b'],['A','#ffa94d'],['B','#ffd43b'],['C','#a9e34b'],['D','#4dabf7'],['F','#b197fc']];
+const newTierId=()=>'t'+Math.random().toString(36).slice(2,9);
+function tierList(){ return store.get('tiers.'+S.scope,null) || {tiers:TIER_DEFAULT.map(([label,color])=>({id:newTierId(), label, color, items:[]}))}; }
+function saveTierList(T){ store.set('tiers.'+S.scope, T); }
+function allTierLists(){ const out={}; try{ Object.keys(localStorage).filter(k=>k.startsWith('mw.tiers.')).forEach(k=>out[k.slice(9)]=JSON.parse(localStorage.getItem(k))); }catch(e){} return out; }
+function tierFilms(){ return [...new Map((S.stats?.films||[]).map(f=>[f.key,f])).values()]; }
+function tierCard(f){
+  const p=poster(f,'w185');
+  return `<div class="tcard" data-key="${esc(f.key)}" data-tip="${esc('<b>'+esc(f.name)+'</b>'+(f.rating!=null?stars(f.rating):'unrated')+(f.liked?' ♥':''))}">${p?`<img src="${p}" alt="${esc(f.name)}" draggable="false" loading="lazy">`:`<div class="tt">${esc(f.name)}</div>`}</div>`;
+}
+function renderTiers(){
+  const board=document.getElementById('tierBoard'); if(!board) return;
+  const films=tierFilms(), byKey=new Map(films.map(f=>[f.key,f])), placed=new Set(), T=tierList();
+  const rows=T.tiers.map(t=>{
+    const items=t.items.filter(k=>byKey.has(k) && !placed.has(k)); items.forEach(k=>placed.add(k));
+    return `<div class="trow" data-id="${t.id}">
+      <div class="tlabel" style="background:${t.color}"><span contenteditable="true" spellcheck="false">${esc(t.label)}</span>
+        <label class="swatch" style="background:${t.color}" title="Change color"><input type="color" value="${t.color}"></label></div>
+      <div class="tzone">${items.map(k=>tierCard(byKey.get(k))).join('')}</div>
+      <div class="tctl"><button data-act="up" title="Move tier up">▲</button><button data-act="down" title="Move tier down">▼</button><button data-act="del" title="Remove tier (its films go back to unranked)">✕</button></div>
+    </div>`;}).join('');
+  const pool=films.filter(f=>!placed.has(f.key));
+  board.innerHTML=`<div class="tier">${rows||'<p class="empty" style="padding:12px">No tiers. Add one.</p>'}</div>
+    <div class="tpool"><h3>Unranked · <span id="poolCount">${pool.length}</span></h3><div class="tzone" data-pool="1">${pool.map(tierCard).join('')}</div></div>`;
+}
+// read the board back into storage; films hidden by the current filter keep their saved spot
+function saveTiersFromDOM(){
+  const board=document.getElementById('tierBoard'), old=tierList(), visible=new Set(tierFilms().map(f=>f.key));
+  const T={tiers:[...board.querySelectorAll('.trow')].map(r=>{
+    const prev=old.tiers.find(t=>t.id===r.dataset.id)||{items:[]};
+    return { id:r.dataset.id, label:r.querySelector('[contenteditable]').textContent.trim(), color:r.querySelector('input[type=color]').value,
+      items:[...[...r.querySelectorAll('.tcard[data-key]')].map(c=>c.dataset.key), ...prev.items.filter(k=>!visible.has(k))] };
+  })};
+  saveTierList(T);
+  const pc=document.getElementById('poolCount'); if(pc) pc.textContent=board.querySelectorAll('[data-pool] .tcard[data-key]').length;
+  return T;
+}
+document.addEventListener('click', async e=>{
+  const b=e.target.closest('#tierSec [data-tact], #tierBoard [data-act]'); if(!b) return;
+  const T=saveTiersFromDOM(), act=b.dataset.tact||b.dataset.act;
+  if(act==='add') T.tiers.push({id:newTierId(), label:'New', color:'#adb5bd', items:[]});
+  if(act==='reset'){ if(!confirm('Clear this tier list and start over?')) return; store.del('tiers.'+S.scope); renderTiers(); return; }
+  if(act==='auto'){
+    const n=T.tiers.length; if(!n) return;
+    const placed=new Set(T.tiers.flatMap(t=>t.items));
+    const slot=r=> r>=4.5?0 : r>=4?1 : r>=3.5?2 : r>=3?3 : r>=2?4 : 5;
+    tierFilms().filter(f=>!placed.has(f.key) && f.rating!=null).sort((a,b)=>b.rating-a.rating || b.liked-a.liked || a.date-b.date)
+      .forEach(f=>T.tiers[Math.min(n-1, slot(f.rating))].items.push(f.key));
+  }
+  if(act==='png'){ b.disabled=true; b.textContent='Rendering…'; try{ await tierImage(T); } finally { b.disabled=false; b.textContent='Download image'; } return; }
+  if(['up','down','del'].includes(act)){
+    const i=T.tiers.findIndex(t=>t.id===b.closest('.trow').dataset.id);
+    if(act==='up' && i>0) [T.tiers[i-1],T.tiers[i]]=[T.tiers[i],T.tiers[i-1]];
+    if(act==='down' && i<T.tiers.length-1) [T.tiers[i+1],T.tiers[i]]=[T.tiers[i],T.tiers[i+1]];
+    if(act==='del') T.tiers.splice(i,1);
+  }
+  saveTierList(T); renderTiers();
+});
+document.addEventListener('focusout', e=>{ if(e.target.matches?.('#tierBoard [contenteditable]')) saveTiersFromDOM(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.matches?.('#tierBoard [contenteditable]')){ e.preventDefault(); e.target.blur(); } });
+document.addEventListener('input', e=>{
+  if(!e.target.matches?.('#tierBoard input[type=color]')) return;
+  const lab=e.target.closest('.tlabel'); lab.style.background=e.target.value; e.target.parentElement.style.background=e.target.value; saveTiersFromDOM();
+});
+// Pointer-based dragging (mouse, pen and touch)
+document.addEventListener('pointerdown', e=>{
+  const card=e.target.closest('#tierBoard .tcard[data-key]'); if(!card || e.button>0) return;
+  e.preventDefault();
+  const r=card.getBoundingClientRect(), offX=e.clientX-r.left, offY=e.clientY-r.top, sx=e.clientX, sy=e.clientY;
+  let ghost=null, ph=null, scrollTimer=null, lastY=e.clientY;
+  const place=(x,y)=>{
+    const zone=document.elementFromPoint(x,y)?.closest('#tierBoard .tzone'); if(!zone) return;
+    const cards=[...zone.querySelectorAll('.tcard[data-key]:not(.dragging)')];
+    const before=cards.find(c=>{ const b=c.getBoundingClientRect(); return y<b.top || (y<=b.bottom && x<b.left+b.width/2); });
+    if(before){ if(ph.nextSibling!==before) zone.insertBefore(ph,before); } else if(zone.lastElementChild!==ph) zone.appendChild(ph);
+  };
+  const move=ev=>{
+    if(!ghost){
+      if(Math.hypot(ev.clientX-sx, ev.clientY-sy)<5) return;
+      ghost=card.cloneNode(true); ghost.classList.add('ghost'); ghost.removeAttribute('data-tip'); ghost.style.width=r.width+'px'; ghost.style.height=r.height+'px'; document.body.appendChild(ghost);
+      ph=document.createElement('div'); ph.className='tcard ph'; card.after(ph); card.classList.add('dragging'); tip.style.opacity=0;
+      scrollTimer=setInterval(()=>{ if(lastY<70) scrollBy(0,-14); else if(lastY>innerHeight-70) scrollBy(0,14); }, 16);
+    }
+    lastY=ev.clientY;
+    ghost.style.left=(ev.clientX-offX)+'px'; ghost.style.top=(ev.clientY-offY)+'px';
+    place(ev.clientX, ev.clientY);
+  };
+  const up=()=>{
+    removeEventListener('pointermove',move); removeEventListener('pointerup',up); removeEventListener('pointercancel',up); clearInterval(scrollTimer);
+    if(!ghost) return;
+    ph.replaceWith(card); card.classList.remove('dragging'); ghost.remove();
+    saveTiersFromDOM();
+  };
+  addEventListener('pointermove',move); addEventListener('pointerup',up); addEventListener('pointercancel',up);
+});
+// Draw the tier list to a PNG. Posters load only if the image host allows it; otherwise titles are drawn instead.
+async function tierImage(T){
+  const films=tierFilms(), byKey=new Map(films.map(f=>[f.key,f]));
+  const rows=T.tiers.map(t=>({t, items:t.items.filter(k=>byKey.has(k)).map(k=>byKey.get(k))}));
+  const W=1200, L=130, CW=76, CH=114, G=6, P=8, HEAD=78;
+  const per=Math.floor((W-L-P*2+G)/(CW+G));
+  const hs=rows.map(r=>Math.max(1,Math.ceil(r.items.length/per))*(CH+G)-G+P*2);
+  const H=HEAD+hs.reduce((a,b)=>a+b+2,0)+34;
+  const load=src=>new Promise(res=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; });
+  const imgs=new Map(); await Promise.all(rows.flatMap(r=>r.items).map(async f=>{ const p=poster(f,'w185'); if(p) imgs.set(f.key, await load(p)); }));
+  const cv=document.createElement('canvas'); cv.width=W*2; cv.height=H*2; const c=cv.getContext('2d'); c.scale(2,2);
+  c.fillStyle='#0e0f14'; c.fillRect(0,0,W,H);
+  c.fillStyle='#eef0f4'; c.font='28px "Archivo Black", Inter, sans-serif'; c.textBaseline='middle';
+  c.fillText(`${S.user?S.user+"'s ":''}${S.scope==='all'?'all-time':S.scope} movie tier list`, 18, 40);
+  const rr=(x,y,w,h,r)=>{ c.beginPath(); c.roundRect? c.roundRect(x,y,w,h,r) : c.rect(x,y,w,h); };
+  const wrap=(text,maxW)=>{ const words=text.split(' '), lines=[]; let line=''; for(const w of words){ const t=line?line+' '+w:w; if(c.measureText(t).width>maxW && line){ lines.push(line); line=w; } else line=t; } if(line) lines.push(line); return lines; };
+  let y=HEAD;
+  rows.forEach((r,ri)=>{
+    const h=hs[ri];
+    c.fillStyle=r.t.color; c.fillRect(0,y,L,h);
+    c.fillStyle='#15161a'; c.textAlign='center'; c.font=`${r.t.label.length>3?18:30}px "Archivo Black", Inter, sans-serif`;
+    const ll=wrap(r.t.label||'·', L-16).slice(0,4); ll.forEach((ln,i)=>c.fillText(ln, L/2, y+h/2+(i-(ll.length-1)/2)*22));
+    c.fillStyle='#16181f'; c.fillRect(L,y,W-L,h); c.textAlign='left';
+    r.items.forEach((f,i)=>{
+      const x=L+P+(i%per)*(CW+G), yy=y+P+Math.floor(i/per)*(CH+G), im=imgs.get(f.key);
+      c.save(); rr(x,yy,CW,CH,6); c.clip();
+      if(im) c.drawImage(im,x,yy,CW,CH);
+      else { c.fillStyle='#262a36'; c.fillRect(x,yy,CW,CH); c.fillStyle='#eef0f4'; c.font='600 11px Inter, sans-serif'; c.textAlign='center';
+             const ls=wrap(f.name, CW-10).slice(0,6); ls.forEach((ln,j)=>c.fillText(ln, x+CW/2, yy+CH/2+(j-(ls.length-1)/2)*13)); c.textAlign='left'; }
+      c.restore();
+    });
+    y+=h+2;
+  });
+  c.fillStyle='#6b7180'; c.font='12px Inter, sans-serif'; c.fillText('Made with Movies Wrapped · posters from TMDB', 18, H-16);
+  const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`tier-list-${S.scope}.png`; a.click();
 }
 
 /* =====================================================================
@@ -953,6 +1194,7 @@ function buildSlides(s){
     if(st) add(`<div class="kicker anim d1">Studio loyalty</div><h2 class="anim d2">${esc(st.name)}</h2><p class="anim d3">Made ${plural(st.n,'film')} you watched${st.avg!=null?`, averaging ${fmt1(st.avg)}★`:''}.</p>${s.studios[1]&&s.studios[1].n>=2?`<p class="anim d4">Followed by ${s.studios.slice(1,4).filter(x=>x.n>=2).map(x=>esc(x.name)+' ('+x.n+')').join(', ')}.</p>`:''}`);
     if(s.pairs.length){ const p=s.pairs[0]; add(`<div class="kicker anim d1">Connections</div><h2 class="anim d2" style="font-size:32px">${esc(p.a.name)} ↔ ${esc(p.b.name)}</h2><p class="anim d3">These two share ${p.shared.slice(0,3).map(x=>'<b>'+esc(x)+'</b>').join(', ')}${p.shared.length>3?' and more':''}.</p><p class="anim d4">In total, ${plural(s.pairs.length,'pair')} of your films share cast or crew.</p>`); }
   }
+  if(!S.theaterOnly && s.theaterFilms.length>=3) add(`<div class="kicker anim d1">The big screen</div><div class="huge anim d2" data-count="${s.theaterFilms.length}">${s.theaterFilms.length}</div><h2 class="anim d3" style="font-size:30px">films in theaters</h2><p class="anim d4">That's ${Math.round(s.theaterFilms.length/s.allN*100)}% of everything you watched${s.scope==='all'?'':' this year'}.</p>`);
   if(s.within14 && s.fresh.length>=5){
     add(`<div class="kicker anim d1">Release-date energy</div><div class="huge anim d2">${Math.round(s.within14.length/s.fresh.length*100)}%</div><h2 class="anim d3" style="font-size:28px">of new releases seen within two weeks</h2><p class="anim d4">${s.opening.length?`${plural(s.opening.length,'film')} on opening weekend. `:''}${s.earliest&&s.earliest.days<0?`You even caught ${esc(s.earliest.f.name)} ${Math.abs(s.earliest.days)} days early.`:''}</p>`);
   }
@@ -960,6 +1202,11 @@ function buildSlides(s){
   if(s.reviews.length){ add(`<div class="kicker anim d1">In your own words</div><h2 class="anim d2" style="font-size:32px">The critic speaks</h2><div class="rows">${s.reviews.slice(0,3).map((f,i)=>`<div class="row anim d${i+3}"><div class="t">“${esc(f.review)}”<small>on ${esc(f.name)} · ${stars(f.rating)}</small></div></div>`).join('')}</div>`); }
   // habits
   if(s.batch && s.batch[1].length>=5) add(`<div class="kicker anim d1">Logging habits</div><h2 class="anim d2">The Catch-Up Logger</h2><p class="anim d3">On ${fmtDate(new Date(s.batch[0]+'T12:00'))} you logged <b>${plural(s.batch[1].length,'film')}</b> in one sitting.</p><p class="anim d4">On average, a film waited ${Math.round(s.lag)} days between the credits and your diary.</p>`);
+  // tier list, if one has been made
+  { const films=new Map(s.films.map(f=>[f.key,f])), T=tierList(); const seen=new Set();
+    const rows=T.tiers.map(t=>({t, items:t.items.filter(k=>films.has(k)&&!seen.has(k)&&seen.add(k)).map(k=>films.get(k))})).filter(r=>r.items.length);
+    if(rows.reduce((a,r)=>a+r.items.length,0)>=3) add(`<div class="kicker anim d1">The final ranking</div><h2 class="anim d2">Your tier list</h2><div class="trows">${rows.slice(0,7).map((r,i)=>`<div class="r anim d${Math.min(5,i+2)}"><div class="lb" style="background:${r.t.color};font-size:${r.t.label.length>2?(r.t.label.length>4?8:10):15}px">${esc(r.t.label.slice(0,10))}</div>${r.items.slice(0,9).map(f=>poster(f)?`<img src="${poster(f)}" alt="">`:`<i>${esc(f.name)}</i>`).join('')}${r.items.length>9?`<span class="more">+${r.items.length-9}</span>`:''}</div>`).join('')}</div>`, 10);
+  }
   // summary
   const topG=s.genres&&s.genres[0]?s.genres[0].name:null, topA=s.actors&&s.actors.find(x=>x.n>=2), topD=s.directors&&s.directors.find(x=>x.n>=2);
   add(`<div class="kicker anim d1">${esc(S.user||'Your')} · ${yr} Wrapped</div>
@@ -1019,6 +1266,7 @@ drop.addEventListener('drop', async e=>{
   importFiles(files);
 });
 document.getElementById('playBtn').onclick=openStory;
+document.getElementById('theaterBtn').onclick=()=>{ S.theaterOnly=!S.theaterOnly; store.set('theaterOnly', S.theaterOnly); render(); };
 document.getElementById('enrichBtn').onclick=openEnrich;
 document.getElementById('enrichClose').onclick=()=>document.getElementById('enrichModal').classList.add('hidden');
 document.getElementById('enrichGo').onclick=()=>runEnrich(false);
@@ -1026,11 +1274,11 @@ document.getElementById('enrichRedo').onclick=()=>runEnrich(true);
 document.getElementById('moreBtn').onclick=()=>document.getElementById('moreModal').classList.remove('hidden');
 document.getElementById('moreClose').onclick=()=>document.getElementById('moreModal').classList.add('hidden');
 document.getElementById('saveSnap').onclick=()=>{
-  const blob=new Blob([JSON.stringify({version:1, saved:new Date().toISOString(), export:S.raw, enrich:S.enrich, overrides:S.overrides})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:1, saved:new Date().toISOString(), export:S.raw, enrich:S.enrich, overrides:S.overrides, theater:S.theater, tiers:allTierLists()})],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='wrapped-data.json'; a.click();
 };
 document.getElementById('loadNew').onclick=()=>{ document.getElementById('moreModal').classList.add('hidden'); document.getElementById('appView').classList.add('hidden'); document.getElementById('importView').classList.remove('hidden'); };
-document.getElementById('clearAll').onclick=()=>{ ['raw','enrich','overrides','keys'].forEach(store.del); location.reload(); };
+document.getElementById('clearAll').onclick=()=>{ ['raw','enrich','overrides','keys','theater','theaterOnly'].forEach(store.del); try{ Object.keys(localStorage).filter(k=>k.startsWith('mw.tiers.')).forEach(k=>localStorage.removeItem(k)); }catch(e){} location.reload(); };
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m && !enriching) m.classList.add('hidden'); }));
 
 (async function boot(){
