@@ -16,8 +16,8 @@ Click **Enrich with TMDB / IMDb**:
 
 Lookups are cached, so re-running only fetches new or missing films. If a title matches the wrong movie, paste the correct TMDB ID (the number in its themoviedb.org URL) into the film table and press Enter.
 
-## Seen in theaters
-A film counts as a theater watch if TMDB lists a theatrical release between **Nov 1 of the previous year** and when you watched it (a few weeks after is allowed, for early screenings), or if you tagged it Dolby, IMAX, AMC and so on in Letterboxd. Lookups use the same rule, so a title like *Obsession* matches the one that was actually in theaters. Use the 🎬 button in the film table to correct any film, and the **🎬 Theaters only** toggle to count only theater watches.
+## How movies are matched
+Every film is treated as a theater watch. When several movies share a title, the app picks the one TMDB lists as released in theaters between **Nov 1 of the previous year** and when you watched it, so *Obsession* matches the one that was actually playing. Older films fall back to title and year. If a match is still wrong, paste the right TMDB ID in the film table.
 
 ## Tier list
 At the bottom of the page: drag posters into tiers, rename or recolor tiers, add, reorder or remove them, or use **Auto-place by my ratings** as a starting point. Each year keeps its own list. **Download image** saves it as a PNG, and it also appears near the end of the Wrapped story.

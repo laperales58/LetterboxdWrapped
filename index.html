@@ -149,9 +149,6 @@ table.films input{width:110px;background:var(--bg);border:1px solid var(--line);
 .slide .anim{opacity:0;transform:translateY(18px);animation:up .6s cubic-bezier(.2,.8,.2,1) forwards}
 .slide .d1{animation-delay:.15s}.slide .d2{animation-delay:.45s}.slide .d3{animation-delay:.8s}.slide .d4{animation-delay:1.2s}.slide .d5{animation-delay:1.6s}
 @keyframes up{to{opacity:1;transform:none}}
-.btn.on{background:#1d2a1f;border-color:#2f6b3a;color:#bff0c8}
-.thb{background:none;border:1px solid var(--line);border-radius:6px;color:var(--text-primary);padding:1px 7px;font-size:12px}
-.thb.yes{border-color:#2f6b3a;color:#7ee29a} .thb.no{color:var(--text-muted)} .thb.set{box-shadow:inset 0 -2px 0 var(--accent)}
 /* tier list */
 .tiertools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .tier{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface-1)}
@@ -216,7 +213,6 @@ table.films input{width:110px;background:var(--bg);border:1px solid var(--line);
     <h1 class="display" id="title">Movies <span>Wrapped</span></h1>
     <div class="toolbar">
       <div class="seg" id="scopeSeg"></div>
-      <button class="btn" id="theaterBtn" title="Only count films seen in theaters: theatrically released between Nov 1 of the previous year and when you watched it">🎬 Theaters only</button>
       <button class="btn primary" id="playBtn">▶ Play your Wrapped</button>
       <button class="btn" id="enrichBtn">Enrich with TMDB / IMDb</button>
       <button class="btn" id="moreBtn">⋯</button>
@@ -291,8 +287,6 @@ const S = {
   enrich: store.get('enrich', {}),     // key -> movie info
   overrides: store.get('overrides', {}), // key -> tmdb id
   keys: store.get('keys', {tmdb:'', omdb:''}),
-  theater: store.get('theater', {}),   // key -> true/false manual override
-  theaterOnly: store.get('theaterOnly', false),
   scope: null,
 };
 
@@ -363,7 +357,6 @@ function setRaw(raw){
 function loadSnapshot(snap){
   if(snap.enrich){ Object.assign(S.enrich, snap.enrich); store.set('enrich', S.enrich); }
   if(snap.overrides){ Object.assign(S.overrides, snap.overrides); store.set('overrides', S.overrides); }
-  if(snap.theater){ Object.assign(S.theater, snap.theater); store.set('theater', S.theater); }
   if(snap.tiers) for(const sc in snap.tiers) if(!store.get('tiers.'+sc,null)) store.set('tiers.'+sc, snap.tiers[sc]);
   if(snap.export) setRaw(snap.export);
 }
@@ -424,7 +417,6 @@ const info = f => S.enrich[f.key] && !S.enrich[f.key].error ? S.enrich[f.key] : 
 const poster = (f, size='w185') => { const i=info(f); return i&&i.poster ? `https://image.tmdb.org/t/p/${size}${i.poster}` : ''; };
 const crowd = f => { const i=info(f); if(!i) return null; if(i.imdbRating) return {v:i.imdbRating, src:'IMDb'}; if(i.tmdbRating && i.tmdbVotes>=20) return {v:i.tmdbRating, src:'TMDB'}; return null; };
 /* ---- Theatrical window: released in theaters between Nov 1 of the previous year and (shortly after) the watch date ---- */
-const THEATER_TAG=/dolby|imax|theat|cinema|4dx|screenx|amc|regal|cinemark|alamo|70mm|35mm|big screen/i;
 function releaseWindow(f){ const y=f.date.getFullYear(); return [new Date(y-1,10,1), new Date(f.date.getTime()+45*DAY)]; }
 function theatricalIn(dates, f){ const [a,b]=releaseWindow(f); return (dates||[]).find(d=>{ const t=new Date(d+'T12:00:00'); return t>=a && t<=b; })||null; }
 function parseTheatrical(results){
@@ -433,20 +425,6 @@ function parseTheatrical(results){
   return {us:[...new Set(us?th(us):[])].sort(), any:[...new Set((results||[]).flatMap(th))].sort()};
 }
 function inWindowDate(th, f){ return th ? (th.us.length ? theatricalIn(th.us,f) : theatricalIn(th.any,f)) : null; }
-function theaterInfo(f){
-  const o=S.theater[f.key];
-  const i=info(f), th=i&&i.theatrical, d=inWindowDate(th,f);
-  if(o===true||o===false) return {status:o, date:d, set:true, why:o?'Marked as a theater watch by you':'Marked as not a theater watch by you'};
-  const tag=f.tags.find(t=>THEATER_TAG.test(t)); if(tag) return {status:true, date:d, why:`Tagged “${tag}”`};
-  if(!i) return {status:null, why:'Not looked up yet'};
-  if(th){
-    if(d) return {status:true, date:d, why:`In theaters ${d}`};
-    const first=(th.us[0]||th.any[0]);
-    return {status:false, why: first? `Theatrical release ${first} is outside ${f.date.getFullYear()-1}-11-01 → ${f.date.getFullYear()}` : 'No theatrical release listed on TMDB'};
-  }
-  const rd=i.usRelease||i.releaseDate; if(rd && theatricalIn([rd],f)) return {status:true, date:rd, why:`Released ${rd}`};
-  return {status:false, why:`Released ${rd||'?'} (refresh lookups for exact theatrical dates)`};
-}
 function countBy(items, keyFn){ const m=new Map(); for(const it of items){ for(const k of [].concat(keyFn(it)||[])){ if(!m.has(k)) m.set(k,[]); m.get(k).push(it);} } return m; }
 function weekKey(d){ const t=new Date(d); t.setHours(0,0,0,0); t.setDate(t.getDate()-((t.getDay()+6)%7)); return t.getTime(); }
 
@@ -458,12 +436,9 @@ function scopes(){
   return [...years.map(y=>({id:String(y), label:String(y)})), {id:'all', label:'All time'}];
 }
 function compute(scope){
-  const all = S.theaterOnly ? S.films.filter(f=>theaterInfo(f).status===true) : S.films;
+  const all = S.films;
   const films = scope==='all' ? all : all.filter(f=>f.date.getFullYear()===+scope);
-  const allScope = scope==='all' ? S.films : S.films.filter(f=>f.date.getFullYear()===+scope);
   const s={scope, films, n:films.length};
-  s.theaterFilms=allScope.filter(f=>theaterInfo(f).status===true); s.allN=allScope.length;
-  s.theaterUnknown=allScope.filter(f=>theaterInfo(f).status===null).length;
   if(!films.length) return s;
   const rated=films.filter(f=>f.rating!=null);
   s.rated=rated; s.avg=mean(rated.map(f=>f.rating));
@@ -552,7 +527,7 @@ function compute(scope){
       s.crowdSrc=[...new Set(s.vs.map(x=>x.src))].join(' / ');
     }
     // release timing
-    s.fresh=E.map(f=>{ const rd=theaterInfo(f).date||info(f).usRelease||info(f).releaseDate; if(!rd) return null; const days=Math.round((f.date-new Date(rd+'T12:00:00'))/DAY); return {f, days}; })
+    s.fresh=E.map(f=>{ const rd=inWindowDate(info(f).theatrical,f)||info(f).usRelease||info(f).releaseDate; if(!rd) return null; const days=Math.round((f.date-new Date(rd+'T12:00:00'))/DAY); return {f, days}; })
              .filter(x=>x && x.days>=-30 && x.days<=365);
     s.opening=s.fresh.filter(x=>x.days>=0 && x.days<=3);
     s.within14=s.fresh.filter(x=>x.days<=14);
@@ -691,9 +666,7 @@ function render(){
     `<div class="callout"><b>Want genres, actors, directors, studios and IMDb comparisons?</b> <span class="muted">Click “Enrich with TMDB / IMDb” and paste a free TMDB key. Everything below already works from your export alone.</span></div>` :
     (missing ? `<div class="callout small">${missing} of ${s.n} films in this view aren't matched yet. <a href="#" id="goEnrich">Look them up</a> or fix matches in the film table at the bottom.</div>`:'');
   const stale = Object.values(S.enrich).filter(x=>!x.error && (x.matchV||0)<2).length;
-  if(stale) document.getElementById('enrichNote').innerHTML += `<div class="callout small">Movie matching now uses theatrical release dates (released Nov 1 of last year or later, and watched that year). <a href="#" id="goEnrich2">Refresh your lookups</a> to re-match ${plural(stale,'film')} and fix mix-ups like Obsession.</div>`;
-  if(S.theaterOnly) document.getElementById('enrichNote').innerHTML += `<div class="callout small">🎬 Showing only films seen in theaters: ${s.theaterFilms.length} of ${s.allN} in ${scopeLabel(S.scope)}.${s.theaterUnknown?` ${s.theaterUnknown} not looked up yet are hidden.`:''} Fix any film with the 🎬 button in the table.</div>`;
-  const tb=document.getElementById('theaterBtn'); tb.classList.toggle('on', S.theaterOnly); tb.textContent = S.theaterOnly ? '🎬 Theaters only: on' : '🎬 Theaters only';
+  if(stale) document.getElementById('enrichNote').innerHTML += `<div class="callout small">Movie matching now uses theatrical release dates (in theaters between Nov 1 of the previous year and when you watched it). <a href="#" id="goEnrich2">Refresh your lookups</a> to re-match ${plural(stale,'film')} and fix mix-ups like Obsession.</div>`;
   ['goEnrich','goEnrich2'].forEach(id=>{ const ge=document.getElementById(id); if(ge) ge.onclick=e=>{e.preventDefault(); openEnrich();}; });
   if(!s.n){ el.innerHTML='<p class="empty">No films in this period.</p>'; return; }
 
@@ -704,7 +677,6 @@ function render(){
     ${hours!=null?`<div class="tile"><div class="v">${hours}h</div><div class="l">in the dark${s.enriched.length<s.n?' (est.)':''}</div></div>`:''}
     <div class="tile"><div class="v">${s.avg!=null?fmt1(s.avg):'–'}</div><div class="l">average rating (${s.rated.length} rated)</div></div>
     <div class="tile"><div class="v">${Math.round(s.liked.length/s.n*100)}%</div><div class="l">got a ♥ (${s.liked.length})</div></div>
-    ${(s.theaterFilms.length||s.enriched.length)&&!S.theaterOnly?`<div class="tile"><div class="v">${s.theaterFilms.length}</div><div class="l">seen in theaters 🎬</div></div>`:''}
     <div class="tile"><div class="v">${s.doubles.length}</div><div class="l">double features</div></div>
     ${s.within14&&s.fresh.length?`<div class="tile"><div class="v">${Math.round(s.within14.length/s.fresh.length*100)}%</div><div class="l">new releases seen within 2 weeks</div></div>`:
       `<div class="tile"><div class="v">${s.topMonth? MONTHS[s.topMonth.m]:'–'}</div><div class="l">busiest month (${s.topMonth.films.length})</div></div>`}
@@ -771,7 +743,6 @@ function render(){
       </ul></div>
       <div class="card"><h3>Release timing</h3><ul class="plain">
         <li><div class="grow">Released ${s.scope==='all'?'recently':'that year or the year before'}</div><b>${Math.round((s.n-s.oldies.length)/s.n*100)}%</b></li>
-        <li><div class="grow">Seen in theaters 🎬</div><b>${s.theaterFilms.length} of ${s.allN}</b></li>
         <li><div class="grow">Opening-weekend watches</div><b>${s.opening.length}</b></li>
         <li><div class="grow">Within 2 weeks of release</div><b>${s.within14.length}</b></li>
         ${s.earliest?`<li><div class="grow">Earliest catch <div class="small muted ttl">${esc(s.earliest.f.name)}</div></div><b>${s.earliest.days<0? Math.abs(s.earliest.days)+' days early':s.earliest.days===0?'release day':'day '+s.earliest.days}</b></li>`:''}
@@ -845,7 +816,6 @@ function renderTable(films){
     ['genre','Genres', f=>info(f)? info(f).genres.slice(0,3).map(g=>`<span class="pill">${esc(g)}</span>`).join(''):'', f=>info(f)?.genres[0]||'~'],
     ['dir','Director', f=>info(f)? esc(info(f).directors.join(', ')):'', f=>info(f)?.directors[0]||'~'],
     ['rt','Min', f=>info(f)?.runtime||'', f=>info(f)?.runtime||0],
-    ['th','🎬', f=>{ const t=theaterInfo(f); return `<button class="thb ${t.status?'yes':t.status===false?'no':''} ${t.set?'set':''}" data-th="${esc(f.key)}" data-tip="${esc('<b>'+(t.status?'Seen in theaters':t.status===false?'Not a theater watch':'Unknown')+'</b>'+esc(t.why)+'<br><span class=muted>Click to change</span>')}">${t.status?'✓':t.status===false?'✗':'?'}</button>`; }, f=>{const t=theaterInfo(f).status; return t===true?2:t===false?0:1;}],
     ['match','TMDB match', f=>{ const e=S.enrich[f.key]; const id=S.overrides[f.key]||e?.tmdbId||''; const lab = e&&!e.error? `<a href="https://www.themoviedb.org/movie/${e.tmdbId}" target="_blank" rel="noopener" title="${esc(e.title)} (${(e.releaseDate||'').slice(0,4)}) · matched by ${e.matchedBy==='theatrical'?'theatrical release window':e.matchedBy==='manual'?'your TMDB id':'title and year'}">✓</a>` : e?.error? '<span style="color:var(--harsh)">✗</span>':''; return `${lab} <input data-key="${esc(f.key)}" value="${id}" placeholder="TMDB id">`; }, f=>S.enrich[f.key]?.error?0:1],
   ];
   const c=cols.find(c=>c[0]===tableSort.k);
@@ -853,13 +823,6 @@ function renderTable(films){
   const t=document.getElementById('filmTable');
   t.innerHTML=`<thead><tr>${cols.map(c=>`<th data-k="${c[0]}">${c[1]}${tableSort.k===c[0]?(tableSort.dir>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(f=>`<tr>${cols.map(c=>`<td>${c[2](f)}</td>`).join('')}</tr>`).join('')}</tbody>`;
   t.querySelector('thead').onclick=e=>{ const th=e.target.closest('th'); if(!th) return; const k=th.dataset.k; tableSort = {k, dir: tableSort.k===k? -tableSort.dir : (k==='rating'||k==='crowd'||k==='rt'?-1:1)}; renderTable(films); };
-  t.querySelectorAll('button[data-th]').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.th, f=S.films.find(x=>x.key===k); const cur=S.theater[k];
-    // first click flips the automatic answer; clicking again goes back to automatic
-    if(cur===undefined){ const auto=theaterInfo(f).status; S.theater[k]= auto!==true; }
-    else delete S.theater[k];
-    store.set('theater', S.theater); render();
-  });
   t.querySelectorAll('input[data-key]').forEach(inp=>inp.addEventListener('keydown', async e=>{
     if(e.key!=='Enter') return;
     const k=inp.dataset.key, id=inp.value.trim().match(/\d+/)?.[0]; if(!id) return;
@@ -1194,7 +1157,6 @@ function buildSlides(s){
     if(st) add(`<div class="kicker anim d1">Studio loyalty</div><h2 class="anim d2">${esc(st.name)}</h2><p class="anim d3">Made ${plural(st.n,'film')} you watched${st.avg!=null?`, averaging ${fmt1(st.avg)}★`:''}.</p>${s.studios[1]&&s.studios[1].n>=2?`<p class="anim d4">Followed by ${s.studios.slice(1,4).filter(x=>x.n>=2).map(x=>esc(x.name)+' ('+x.n+')').join(', ')}.</p>`:''}`);
     if(s.pairs.length){ const p=s.pairs[0]; add(`<div class="kicker anim d1">Connections</div><h2 class="anim d2" style="font-size:32px">${esc(p.a.name)} ↔ ${esc(p.b.name)}</h2><p class="anim d3">These two share ${p.shared.slice(0,3).map(x=>'<b>'+esc(x)+'</b>').join(', ')}${p.shared.length>3?' and more':''}.</p><p class="anim d4">In total, ${plural(s.pairs.length,'pair')} of your films share cast or crew.</p>`); }
   }
-  if(!S.theaterOnly && s.theaterFilms.length>=3) add(`<div class="kicker anim d1">The big screen</div><div class="huge anim d2" data-count="${s.theaterFilms.length}">${s.theaterFilms.length}</div><h2 class="anim d3" style="font-size:30px">films in theaters</h2><p class="anim d4">That's ${Math.round(s.theaterFilms.length/s.allN*100)}% of everything you watched${s.scope==='all'?'':' this year'}.</p>`);
   if(s.within14 && s.fresh.length>=5){
     add(`<div class="kicker anim d1">Release-date energy</div><div class="huge anim d2">${Math.round(s.within14.length/s.fresh.length*100)}%</div><h2 class="anim d3" style="font-size:28px">of new releases seen within two weeks</h2><p class="anim d4">${s.opening.length?`${plural(s.opening.length,'film')} on opening weekend. `:''}${s.earliest&&s.earliest.days<0?`You even caught ${esc(s.earliest.f.name)} ${Math.abs(s.earliest.days)} days early.`:''}</p>`);
   }
@@ -1266,7 +1228,6 @@ drop.addEventListener('drop', async e=>{
   importFiles(files);
 });
 document.getElementById('playBtn').onclick=openStory;
-document.getElementById('theaterBtn').onclick=()=>{ S.theaterOnly=!S.theaterOnly; store.set('theaterOnly', S.theaterOnly); render(); };
 document.getElementById('enrichBtn').onclick=openEnrich;
 document.getElementById('enrichClose').onclick=()=>document.getElementById('enrichModal').classList.add('hidden');
 document.getElementById('enrichGo').onclick=()=>runEnrich(false);
@@ -1274,11 +1235,11 @@ document.getElementById('enrichRedo').onclick=()=>runEnrich(true);
 document.getElementById('moreBtn').onclick=()=>document.getElementById('moreModal').classList.remove('hidden');
 document.getElementById('moreClose').onclick=()=>document.getElementById('moreModal').classList.add('hidden');
 document.getElementById('saveSnap').onclick=()=>{
-  const blob=new Blob([JSON.stringify({version:1, saved:new Date().toISOString(), export:S.raw, enrich:S.enrich, overrides:S.overrides, theater:S.theater, tiers:allTierLists()})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:1, saved:new Date().toISOString(), export:S.raw, enrich:S.enrich, overrides:S.overrides, tiers:allTierLists()})],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='wrapped-data.json'; a.click();
 };
 document.getElementById('loadNew').onclick=()=>{ document.getElementById('moreModal').classList.add('hidden'); document.getElementById('appView').classList.add('hidden'); document.getElementById('importView').classList.remove('hidden'); };
-document.getElementById('clearAll').onclick=()=>{ ['raw','enrich','overrides','keys','theater','theaterOnly'].forEach(store.del); try{ Object.keys(localStorage).filter(k=>k.startsWith('mw.tiers.')).forEach(k=>localStorage.removeItem(k)); }catch(e){} location.reload(); };
+document.getElementById('clearAll').onclick=()=>{ ['raw','enrich','overrides','keys'].forEach(store.del); try{ Object.keys(localStorage).filter(k=>k.startsWith('mw.tiers.')).forEach(k=>localStorage.removeItem(k)); }catch(e){} location.reload(); };
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m && !enriching) m.classList.add('hidden'); }));
 
 (async function boot(){
